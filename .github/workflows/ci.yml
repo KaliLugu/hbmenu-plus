@@ -15,7 +15,7 @@ jobs:
     name: Formatage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # rustup est préinstallé sur les runners GitHub ; il lit rust-toolchain.toml
       - run: rustup toolchain install && rustup component add rustfmt
       - run: cargo fmt --check
@@ -24,7 +24,7 @@ jobs:
     name: Tests (logique portable)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --lib
@@ -35,7 +35,7 @@ jobs:
     # Image officielle : devkitARM + libctru + outils 3DS (3dsxtool, smdhtool…)
     container: devkitpro/devkitarm:latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Paquets système (clang pour bindgen, make)
         run: |
