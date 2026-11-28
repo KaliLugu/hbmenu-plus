@@ -9,7 +9,9 @@ use ctru_sys as sys;
 
 use super::sys::panic_break;
 use super::text::Font;
+use crate::logic::image;
 use crate::logic::menu::IconSource;
+use crate::logic::theme::Palette;
 
 pub mod img {
     include!(concat!(env!("OUT_DIR"), "/images.rs"));
@@ -58,6 +60,7 @@ struct T3xHeader {
 }
 
 const GPU_RGB565: u32 = sys::GPU_RGB565 as u32;
+const GPU_RGBA8: u32 = sys::GPU_RGBA8 as u32;
 /// `GPU_TEXTURE_MAG_FILTER(GPU_LINEAR) | GPU_TEXTURE_MIN_FILTER(GPU_LINEAR)`, bords « clamp ».
 pub const TEX_PARAM_LINEAR_CLAMP: u32 = (1 << 1) | (1 << 2);
 
@@ -125,6 +128,17 @@ impl Tex {
         unsafe { core::slice::from_raw_parts_mut(self.rt().data as *mut u16, n) }
     }
 
+    /// Données 32 bits par pixel (RGBA8).
+    fn data_u32(&mut self) -> &mut [u32] {
+        let n = self.width() as usize * self.height() as usize;
+        unsafe { core::slice::from_raw_parts_mut(self.rt().data as *mut u32, n) }
+    }
+
+    fn set_linear_filter(&mut self) {
+        let rt = unsafe { &mut *(self.raw() as *mut RawTex) };
+        rt.param |= TEX_PARAM_LINEAR_CLAMP;
+    }
+
     fn flush(&self) {
         unsafe { c3d::C3D_TexFlush(self.raw()) };
     }
@@ -180,6 +194,42 @@ pub fn load_icon(sources: &[IconSource]) -> Option<Tex> {
     })
 }
 
+/// Image PNG chargée en texture (fonds et logo des thèmes).
+pub struct Sprite {
+    tex: Tex,
+    pub width: f32,
+    pub height: f32,
+    u1: f32,
+    v0: f32,
+}
+
+impl Sprite {
+    pub fn from_png(bytes: &[u8]) -> Option<Sprite> {
+        let img = image::decode_png(bytes)?;
+        let (tw, th) = (image::tex_size(img.width), image::tex_size(img.height));
+        let mut tex = Tex::new(tw as u16, th as u16, GPU_RGBA8)?;
+        tex.data_u32()
+            .copy_from_slice(&image::tile_rgba8(&img, tw, th));
+        tex.set_linear_filter();
+        tex.flush();
+        Some(Sprite {
+            tex,
+            width: img.width as f32,
+            height: img.height as f32,
+            u1: img.width as f32 / tw as f32,
+            v0: 1.0 - img.height as f32 / th as f32,
+        })
+    }
+
+    pub fn load(path: &str) -> Option<Sprite> {
+        Sprite::from_png(&std::fs::read(path).ok()?)
+    }
+
+    pub fn into_tex(self) -> Tex {
+        self.tex
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Atlas d'images (romfs:/gfx/images.t3x)
 // ---------------------------------------------------------------------------
@@ -206,11 +256,12 @@ impl ImageInfo {
                 (s.right, s.bottom),
             )
         } else {
+            // Sous-texture pivotée dans l'atlas : u et v sont échangés
             (
-                (s.bottom, s.left),
-                (s.bottom, s.right),
                 (s.top, s.left),
                 (s.top, s.right),
+                (s.bottom, s.left),
+                (s.bottom, s.right),
             )
         };
         Self {
@@ -279,6 +330,8 @@ pub struct Gfx {
     /// Textures à libérer une fois le GPU synchronisé.
     graveyard: Vec<Tex>,
     pub busy_counter: f32,
+    /// Couleurs du thème actif.
+    pub pal: Palette,
 }
 
 impl Gfx {
@@ -393,6 +446,7 @@ impl Gfx {
                 font: Font::new(),
                 graveyard: Vec::new(),
                 busy_counter: 0.0,
+                pal: Palette::default(),
             }
         }
     }
@@ -540,6 +594,17 @@ impl Gfx {
             (x + w, y + h, 0.75, 0.0),
             (x, y, 0.0, 0.75),
             (x + w, y, 0.75, 0.75),
+        ]);
+    }
+
+    /// Dessine une image de thème étirée dans le rectangle donné.
+    pub fn sprite_draw(&mut self, s: &Sprite, color: u32, x: f32, y: f32, w: f32, h: f32) {
+        self.with_tex(s.tex.raw(), color);
+        self.strip(&[
+            (x, y + h, 0.0, s.v0),
+            (x + w, y + h, s.u1, s.v0),
+            (x, y, 0.0, 1.0),
+            (x + w, y, s.u1, 1.0),
         ]);
     }
 

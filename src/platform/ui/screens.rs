@@ -19,9 +19,9 @@ impl App {
         let g = &mut self.gfx;
         g.set_mode(DrawMode::Drawing);
         g.set_z(0.4);
-        g.with_color(0x80FF_FFFF);
+        g.with_color(g.pal.panel);
         g.quad(0.0, y, 320.0, 120.0);
-        g.text_color(0xFF54_5454);
+        g.text_color(g.pal.text);
     }
 
     // --- Erreur ---

@@ -17,6 +17,38 @@ Même comportement, mêmes graphismes, mêmes traductions.
 - Rendu citro3d : vague, bulles, 3D stéréo, police système, icônes, défilement tactile et C-stick
 - 12 langues (table générée depuis `language.c`)
 
+## Paramètres et thèmes (ajouts de hbc-rs)
+
+La clé à molette en bas à droite ouvre les paramètres : choix du thème (aperçu
+immédiat) et activation de la vague, des bulles, de l'animation du logo et de
+l'horloge. B enregistre dans `sdmc:/config/3ds-hbmenu/settings.cfg`.
+START garde le comportement d'origine.
+
+Les thèmes s'installent dans `sdmc:/config/3ds-hbmenu/themes/<dossier>/` :
+un `theme.cfg` avec les couleurs, les images de fond PNG, le logo ou un titre
+texte, et les effets. Le format complet est décrit dans
+[`themes/README.md`](themes/README.md).
+
+### Thèmes fournis
+
+| Dossier   | Nom          | Ce qu'il montre                                     |
+|-----------|--------------|-----------------------------------------------------|
+| `nuit`    | Nuit étoilée | fonds en image, couleurs sombres, vague translucide |
+| `sakura`  | Sakura       | titre texte (japonais), bulles teintées en pétales  |
+| `minimal` | Minimal      | aucune image, aucun effet, couleurs unies           |
+| `retro`   | Rétro GB     | logo PNG pixel, palette 4 couleurs, effets coupés   |
+| `ocean`   | Océan        | logo PNG, rayons de lumière, vague et bulles        |
+
+### Installer un thème
+
+1. Lancer hbc-rs une première fois (il crée `sdmc:/config/3ds-hbmenu/themes/`).
+2. Copier un ou plusieurs dossiers de `themes/` dans ce dossier de la SD
+   (par exemple `sdmc:/config/3ds-hbmenu/themes/nuit/theme.cfg`).
+3. Toucher la clé à molette, choisir le thème avec ◀ ▶, puis B pour enregistrer.
+
+Pour créer son propre thème, partir d'un exemple : seul `theme.cfg` est
+obligatoire, toute clé absente garde la valeur d'origine.
+
 ## Structure
 
 ```
@@ -29,6 +61,7 @@ src/
 │   ├── shortcut.rs, descriptor.rs, memmap.rs, smdh.rs, tdsx.rs
 │   ├── args.rs        tampon argv passé au homebrew
 │   ├── netproto.rs    protocole 3dslink (zlib par blocs)
+│   ├── theme.rs, settings.rs, image.rs   thèmes, paramètres, PNG → texture 3DS
 │   ├── lang.rs, lang_table.rs (généré), cfmt.rs (format printf)
 │   └── path.rs
 └── platform/   3DS uniquement
@@ -36,11 +69,13 @@ src/
     ├── launch.rs         loaders Rosalina / *hax 2.x
     ├── net.rs            netloader / netsender
     ├── titles.rs, sys.rs, input.rs, worker.rs
-    └── ui/               états : menu, fond, erreur, reboot, sélecteur de titre, réseau
+    ├── theme.rs          thème actif (textures chargées depuis la SD)
+    └── ui/               états : menu, fond, paramètres, erreur, reboot, sélecteur de titre, réseau
 build.rs        shaders (picasso), atlas (tex3ds) → romfs/gfx/images.t3x, version
 gfx/default/    images du thème (images.t3s)
 shaders/        drawing.pica, wave.pica
-tools/gen_lang.py   régénère src/logic/lang_table.rs depuis language.c
+themes/         thèmes installables d'exemple + documentation du format
+tools/          scripts de génération (voir « Outils »)
 ```
 
 Le thread principal gère l'affichage et les entrées. Les tâches longues (scan,
@@ -64,7 +99,25 @@ make test     # tests de la logique portable, sur PC
 make clean
 ```
 
-Thème : `HBMENU_GFX=gfx/mon-theme make` (dossier contenant un `images.t3s`).
+Atlas d'icônes intégré au `.3dsx` (batterie, Wi-Fi, bulles…) :
+`HBMENU_GFX=gfx/mon-atlas make` (dossier contenant un `images.t3s`). À ne pas
+confondre avec les thèmes installables, chargés depuis la SD à l'exécution.
+
+## Outils
+
+| Script | Rôle | Dépendances |
+|--------|------|-------------|
+| `tools/gen_themes.py` | régénère les 5 thèmes d'exemple dans `themes/` (images PNG + `theme.cfg`) | Python 3, Pillow ; police DejaVu si disponible |
+| `tools/gen_lang.py` | régénère `src/logic/lang_table.rs` depuis `language.c` / `language.h` de l'original | Python 3 |
+
+```sh
+pip install pillow
+python3 tools/gen_themes.py
+python3 tools/gen_lang.py ../3ds-hbmenu/source/language.c ../3ds-hbmenu/source/language.h > src/logic/lang_table.rs
+```
+
+`make test` vérifie aussi que chaque thème de `themes/` se charge et que ses PNG
+se décodent.
 
 ## Différences avec l'original
 

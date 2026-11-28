@@ -218,7 +218,9 @@ impl App {
         } else if down & keys::B != 0 {
             let dir = path::resolve(&self.menu.dirname, "..");
             self.schedule(move |ctx| change_dir_job(ctx, dir));
-        } else if down & keys::START != 0 || pressed_settings {
+        } else if pressed_settings {
+            self.settings_open();
+        } else if down & keys::START != 0 {
             if self.shared.loader.has_flag(SHOW_REBOOT) {
                 self.ui.enter_state(UiState::Reboot);
             } else {
@@ -298,9 +300,9 @@ impl App {
         let g = &mut self.gfx;
         g.set_mode(DrawMode::Drawing);
         g.set_z(0.4);
-        g.with_color(0x60FF_FFFF);
+        g.with_color(g.pal.bar);
         g.quad(0.0, 240.0 - 24.0, 400.0, 24.0);
-        g.text_color(0xFF54_5454);
+        g.text_color(g.pal.text);
         g.text_in_box(
             &self.menu.dirname,
             0,
@@ -333,9 +335,9 @@ impl App {
                 self.str(StrId::NoAppsFoundMsg),
             );
             let g = &mut self.gfx;
-            g.with_color(0x80FF_FFFF);
+            g.with_color(g.pal.panel);
             g.quad(0.0, 60.0, 320.0, 120.0);
-            g.text_color(0xFF54_5454);
+            g.text_color(g.pal.text);
             g.text_in_box(t, 0, 0.75, 0.75, 85.0, 8.0, 312.0);
             g.text_draw(8.0, 93.0, 0.5, 0.5, false, m);
         } else {
@@ -417,19 +419,16 @@ pub fn draw_entry(
         return height;
     }
 
+    let pal = g.pal;
     if selected {
-        g.image_draw(img::APPBUBBLE, 0x8080_8080, x, y + 4.0);
+        g.image_draw(img::APPBUBBLE, pal.selection, x, y + 4.0);
     }
-    g.image_draw(
-        img::APPBUBBLE,
-        if me.is_starred {
-            0xFFD0_FFFF
-        } else {
-            0xFFFF_FFFF
-        },
-        x,
-        y,
-    );
+    let tint = if me.is_starred {
+        pal.entry_starred
+    } else {
+        pal.entry
+    };
+    g.image_draw(img::APPBUBBLE, tint, x, y);
 
     match icon {
         Some(t) => {
@@ -452,7 +451,7 @@ pub fn draw_entry(
         );
     }
 
-    g.text_color(0xFF54_5454);
+    g.text_color(g.pal.text);
     g.text_in_box(&me.name, -1, 0.5, 0.5, y + 20.0, x + 66.0, x + bw - 8.0);
     g.text_in_box(
         &me.description,

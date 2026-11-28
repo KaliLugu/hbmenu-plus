@@ -430,6 +430,7 @@ pub fn ensure_startup_dirs(root_base: &str) {
         "/config",
         "/config/3ds-hbmenu",
         "/config/3ds-hbmenu/fileassoc",
+        "/config/3ds-hbmenu/themes",
     ] {
         let _ = std::fs::create_dir(format!("{root_base}{d}"));
     }

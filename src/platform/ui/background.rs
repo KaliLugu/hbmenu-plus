@@ -5,9 +5,11 @@ use core::f32::consts::TAU;
 
 use ctru_sys as sys;
 
+use crate::logic::theme::rgba_f32;
 use crate::platform::gfx::{img, DrawMode, Gfx};
 use crate::platform::input::Input;
 use crate::platform::sys::keys;
+use crate::platform::theme::ActiveTheme;
 
 const BUBBLE_COUNT: usize = 64;
 const WAVE_HEIGHT: f32 = 48.0;
@@ -254,7 +256,7 @@ impl Background {
         if (b.y + 32) as f32 <= top {
             return;
         }
-        let color = ((b.fade as u32) << 24) | 0xFF_FFFF;
+        let color = ((b.fade as u32) << 24) | (g.pal.bubble & 0xFF_FFFF);
         let mut x = b.x as f32 + iod * (10.0 + 10.0 * b.z) + 16.0 * b.angle_sin;
         let y = b.y as f32 - top;
         if top > 0.0 {
@@ -263,50 +265,99 @@ impl Background {
         g.image_draw(img::BUBBLE, color, x, y);
     }
 
-    pub fn draw_top(&self, g: &mut Gfx, iod: f32) {
+    pub fn draw_top(&self, g: &mut Gfx, iod: f32, th: &ActiveTheme) {
+        let fx = th.effects;
+        let pal = g.pal;
+
+        // Fond : image du thème ou couleur unie
         g.set_mode(DrawMode::Drawing);
         g.set_z(1.0);
         g.enable_depth(false);
-        g.with_color(0xFFFF_8400);
-        g.quad(0.0, 0.0, 400.0, 240.0);
+        match &th.bg_top {
+            Some(s) => g.sprite_draw(s, 0xFFFF_FFFF, 0.0, 0.0, 400.0, 240.0),
+            None => {
+                g.with_color(pal.top_background);
+                g.quad(0.0, 0.0, 400.0, 240.0);
+            }
+        }
 
-        // Vague
-        g.set_mode(DrawMode::Wave);
-        g.with_vertex_color();
-        g.set_gradient(0, 1.0, 1.0, 1.0, 0.0);
-        g.set_gradient(1, 1.0, 1.0, 1.0, 1.0);
-        g.wave(&self.wave_points, 0.0, 400.0, -4.0, 0.0);
-        g.set_gradient(0, 1.0, 1.0, 1.0, 1.0);
-        g.set_gradient(1, 0.2588, 0.6392, 1.0, 1.0);
-        g.wave(&self.wave_points, 0.0, 400.0, 0.0, 8.0);
-        g.set_gradient(0, 0.2588, 0.6392, 1.0, 1.0);
-        g.wave(&self.wave_points, 0.0, 400.0, 8.0, 240.0);
+        if fx.wave {
+            let (hr, hg, hb, _) = rgba_f32(pal.wave_highlight);
+            let (wr, wg, wb, wa) = rgba_f32(pal.wave_color);
+            g.set_mode(DrawMode::Wave);
+            g.with_vertex_color();
+            g.set_gradient(0, hr, hg, hb, 0.0);
+            g.set_gradient(1, hr, hg, hb, 1.0);
+            g.wave(&self.wave_points, 0.0, 400.0, -4.0, 0.0);
+            g.set_gradient(0, hr, hg, hb, 1.0);
+            g.set_gradient(1, wr, wg, wb, wa);
+            g.wave(&self.wave_points, 0.0, 400.0, 0.0, 8.0);
+            g.set_gradient(0, wr, wg, wb, wa);
+            g.wave(&self.wave_points, 0.0, 400.0, 8.0, 240.0);
+        }
         g.set_mode(DrawMode::Drawing);
         g.enable_depth(true);
 
-        g.set_z(0.6);
-        for b in &self.bubbles {
-            Self::bubble_draw(g, b, 0.0, iod);
+        if fx.bubbles {
+            g.set_z(0.6);
+            for b in &self.bubbles {
+                Self::bubble_draw(g, b, 0.0, iod);
+            }
         }
 
-        // HUD
+        // Logo : image du thème, titre texte, logo d'origine, ou rien
         g.set_z(0.5);
-        let logo_w = g.image(self.logo_img).width;
-        let logo_left = (0.5 * (400.0 - logo_w)).floor();
-        let logo_right = 400.0 - logo_left;
+        let atlas_logo = g.image(img::LOGO);
+        let center_y = 63.0 + atlas_logo.height / 2.0;
+        let (pos_x, pos_y) = if fx.logo_motion {
+            (
+                20.0 * (self.logo_x * TAU).sin(),
+                6.0 * (self.logo_y * TAU).sin(),
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        let mut logo_w = 240.0;
+        if !th.theme.hide_logo {
+            if let Some(l) = &th.logo {
+                logo_w = l.width;
+                let x = (0.5 * (400.0 - l.width)).floor() + pos_x - iod * 6.0;
+                g.sprite_draw(
+                    l,
+                    0xFFFF_FFFF,
+                    x,
+                    center_y - l.height / 2.0 + pos_y,
+                    l.width,
+                    l.height,
+                );
+            } else if let Some(title) = &th.theme.title {
+                logo_w = (g.text_width(title) * 1.1).min(380.0);
+                g.text_color(pal.hud_text);
+                let left = 10.0 + pos_x - iod * 6.0;
+                g.text_in_box(
+                    title,
+                    0,
+                    1.1,
+                    1.1,
+                    center_y + 10.0 + pos_y,
+                    left,
+                    left + 380.0,
+                );
+            } else {
+                logo_w = g.image(self.logo_img).width;
+                let x = (0.5 * (400.0 - logo_w)).floor() + pos_x - iod * 6.0;
+                g.image_draw(self.logo_img, 0xFFFF_FFFF, x, 63.0 + pos_y);
+            }
+        }
+        let logo_right = (400.0 - (0.5 * (400.0 - logo_w)).floor()).max(240.0);
 
-        g.text_color(0xFFFF_FFFF);
-        g.text_in_box(&self.time, 0, 0.5, 0.5, 15.0, 0.0, 400.0);
-        g.text_in_box(&self.version, 1, 0.5, 0.5, 200.0, 80.0, logo_right);
-
-        let pos_x = 20.0 * (self.logo_x * TAU).sin();
-        let pos_y = 6.0 * (self.logo_y * TAU).sin();
-        g.image_draw(
-            self.logo_img,
-            0xFFFF_FFFF,
-            logo_left + pos_x - iod * 6.0,
-            63.0 + pos_y,
-        );
+        g.text_color(pal.hud_text);
+        if fx.clock {
+            g.text_in_box(&self.time, 0, 0.5, 0.5, 15.0, 0.0, 400.0);
+        }
+        if fx.version {
+            g.text_in_box(&self.version, 1, 0.5, 0.5, 200.0, 80.0, logo_right);
+        }
 
         const WIFI: [usize; 4] = [img::WIFINULL, img::WIFI1, img::WIFI2, img::WIFI3];
         const BATTERY: [usize; 6] = [
@@ -326,17 +377,24 @@ impl Background {
         g.image_draw(bat, 0xFFFF_FFFF, 400.0 - 27.0, 0.0);
     }
 
-    pub fn draw_bottom(&self, g: &mut Gfx) {
+    pub fn draw_bottom(&self, g: &mut Gfx, th: &ActiveTheme) {
         g.set_mode(DrawMode::Drawing);
         g.set_z(0.8);
         g.enable_depth(false);
-        g.with_color(0xFFFF_A342);
-        g.quad(0.0, 0.0, 320.0, 240.0);
+        match &th.bg_bottom {
+            Some(s) => g.sprite_draw(s, 0xFFFF_FFFF, 0.0, 0.0, 320.0, 240.0),
+            None => {
+                g.with_color(g.pal.bottom_background);
+                g.quad(0.0, 0.0, 320.0, 240.0);
+            }
+        }
         g.enable_depth(true);
 
-        g.set_z(0.6);
-        for b in &self.bubbles {
-            Self::bubble_draw(g, b, 240.0, 0.0);
+        if th.effects.bubbles {
+            g.set_z(0.6);
+            for b in &self.bubbles {
+                Self::bubble_draw(g, b, 240.0, 0.0);
+            }
         }
     }
 }

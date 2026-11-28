@@ -3,6 +3,7 @@
 pub mod background;
 pub mod menu;
 pub mod screens;
+pub mod settings;
 pub mod titleselect;
 
 use std::sync::Arc;
@@ -10,9 +11,12 @@ use std::sync::Arc;
 use super::gfx::{img, DrawMode, Gfx};
 use super::input::Input;
 use super::launch;
+use super::theme::ActiveTheme;
 use super::worker::{Ctx, Worker};
-use super::Shared;
+use super::{Shared, SETTINGS_PATH};
 use crate::logic::lang::{self, StrId};
+use crate::logic::settings::Settings;
+use crate::logic::theme::Theme;
 
 const STACK_DEPTH: usize = 4;
 
@@ -25,6 +29,7 @@ pub enum UiState {
     TitleSelect,
     NetLoader,
     NetSender,
+    Settings,
 }
 
 /// Pile d'états de l'interface.
@@ -81,6 +86,10 @@ pub struct App {
     pub error: (String, String),
     pub rebooting: bool,
     pub title_select: titleselect::TitleSelect,
+    pub settings: Settings,
+    pub settings_view: settings::SettingsView,
+    pub themes: Vec<Theme>,
+    pub theme: ActiveTheme,
     /// En dernier : les textures des autres champs sont libérées avant citro3d.
     pub gfx: Gfx,
 }
@@ -94,7 +103,10 @@ impl App {
         system_model: u8,
     ) -> App {
         let version = format!("{} \u{E01D} {}", shared.loader.name, env!("HBMENU_VERSION"));
-        App {
+        let user_settings = Settings::load(SETTINGS_PATH);
+        let (themes, theme_idx) = settings::load_themes(shared.lang, &user_settings);
+        let theme = ActiveTheme::load(themes[0].clone(), &user_settings);
+        let mut app = App {
             ui: Ui::new(),
             input: Input::default(),
             gfx,
@@ -109,7 +121,13 @@ impl App {
             error: (String::new(), String::new()),
             rebooting: false,
             title_select: titleselect::TitleSelect::default(),
-        }
+            settings: user_settings,
+            settings_view: settings::SettingsView::default(),
+            themes,
+            theme,
+        };
+        app.apply_theme(theme_idx);
+        app
     }
 
     pub fn str(&self, id: StrId) -> &'static str {
@@ -144,6 +162,7 @@ impl App {
                 UiState::TitleSelect => self.title_select_update(),
                 UiState::NetLoader => self.netloader_update(),
                 UiState::NetSender => self.netsender_update(),
+                UiState::Settings => self.settings_update(),
                 UiState::Null => {}
             }
         }
@@ -171,9 +190,11 @@ impl App {
         if iod <= 0.0 {
             self.gfx.set_projection_top();
         }
-        self.bg.draw_top(&mut self.gfx, iod);
-        if self.ui.current() == UiState::Menu {
-            self.menu_draw_top();
+        self.bg.draw_top(&mut self.gfx, iod, &self.theme);
+        match self.ui.current() {
+            UiState::Menu => self.menu_draw_top(),
+            UiState::Settings => self.settings_draw_top(),
+            _ => {}
         }
         self.gfx.set_mode(DrawMode::Drawing);
         self.gfx.set_z(0.0);
@@ -182,7 +203,7 @@ impl App {
 
     fn draw_bottom(&mut self) {
         self.gfx.set_projection_bottom();
-        self.bg.draw_bottom(&mut self.gfx);
+        self.bg.draw_bottom(&mut self.gfx, &self.theme);
         match self.ui.current() {
             UiState::Menu => self.menu_draw_bottom(),
             UiState::Error => self.error_draw_bottom(),
@@ -190,6 +211,7 @@ impl App {
             UiState::TitleSelect => self.title_select_draw_bottom(),
             UiState::NetLoader => self.netloader_draw_bottom(),
             UiState::NetSender => self.netsender_draw_bottom(),
+            UiState::Settings => self.settings_draw_bottom(),
             UiState::Null => {}
         }
 
@@ -198,7 +220,7 @@ impl App {
             let g = &mut self.gfx;
             g.set_mode(DrawMode::Drawing);
             g.set_z(0.0);
-            g.with_color(0x80FF_FFFF);
+            g.with_color(g.pal.panel);
             g.quad(0.0, 80.0, 320.0, 100.0);
             for i in 0..8 {
                 let angle = (i as f32 / 8.0 + g.busy_counter) * core::f32::consts::TAU;
@@ -207,7 +229,7 @@ impl App {
                 g.image_draw(img::LOADING, 0xFFFF_FFFF, x - 4.0, y - 4.0);
             }
             g.busy_counter += g.frames as f32 * 0.5 / 60.0;
-            g.text_color(0xFF00_0000);
+            g.text_color(g.pal.text);
             let s = lang::get(self.lang, StrId::Loading);
             g.text_in_box(s, 0, 0.5, 0.5, 170.0, 0.0, 320.0);
         }

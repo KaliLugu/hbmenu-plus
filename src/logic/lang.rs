@@ -18,6 +18,114 @@ pub fn get(lang: usize, id: StrId) -> &'static str {
         .unwrap_or("")
 }
 
+/// Chaînes ajoutées par hbc-rs (absentes de l'original), en anglais et en français.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ext {
+    Settings,
+    Theme,
+    Wave,
+    Bubbles,
+    LogoMotion,
+    Clock,
+    On,
+    Off,
+    OffByTheme,
+    DefaultTheme,
+    By,
+    SettingsHelp,
+}
+
+pub fn ext(lang: usize, id: Ext) -> &'static str {
+    const LANG_FR: usize = 2;
+    let fr = lang == LANG_FR;
+    match id {
+        Ext::Settings => {
+            if fr {
+                "Paramètres"
+            } else {
+                "Settings"
+            }
+        }
+        Ext::Theme => {
+            if fr {
+                "Thème"
+            } else {
+                "Theme"
+            }
+        }
+        Ext::Wave => {
+            if fr {
+                "Vague"
+            } else {
+                "Wave"
+            }
+        }
+        Ext::Bubbles => {
+            if fr {
+                "Bulles"
+            } else {
+                "Bubbles"
+            }
+        }
+        Ext::LogoMotion => {
+            if fr {
+                "Animation du logo"
+            } else {
+                "Logo animation"
+            }
+        }
+        Ext::Clock => {
+            if fr {
+                "Horloge"
+            } else {
+                "Clock"
+            }
+        }
+        Ext::On => {
+            if fr {
+                "Oui"
+            } else {
+                "On"
+            }
+        }
+        Ext::Off => {
+            if fr {
+                "Non"
+            } else {
+                "Off"
+            }
+        }
+        Ext::OffByTheme => {
+            if fr {
+                "Non (thème)"
+            } else {
+                "Off (theme)"
+            }
+        }
+        Ext::DefaultTheme => {
+            if fr {
+                "Par défaut"
+            } else {
+                "Default"
+            }
+        }
+        Ext::By => {
+            if fr {
+                "par"
+            } else {
+                "by"
+            }
+        }
+        Ext::SettingsHelp => {
+            if fr {
+                "\u{E006} Choisir   \u{E000} Modifier   \u{E001} Enregistrer"
+            } else {
+                "\u{E006} Select   \u{E000} Change   \u{E001} Save"
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

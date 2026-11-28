@@ -6,6 +6,7 @@ pub mod launch;
 pub mod net;
 pub mod sys;
 pub mod text;
+pub mod theme;
 pub mod titles;
 pub mod ui;
 pub mod worker;
@@ -23,6 +24,8 @@ use titles::Titles;
 pub const START_DIR: &str = "sdmc:/3ds";
 pub const ROOT_BASE: &str = "sdmc:";
 pub const FILEASSOC_DIR: &str = "sdmc:/config/3ds-hbmenu/fileassoc";
+pub const THEMES_DIR: &str = "sdmc:/config/3ds-hbmenu/themes";
+pub const SETTINGS_PATH: &str = "sdmc:/config/3ds-hbmenu/settings.cfg";
 
 /// État partagé entre l'interface et le worker.
 pub struct Shared {
