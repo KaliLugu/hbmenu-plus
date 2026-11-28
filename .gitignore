@@ -1,0 +1,25 @@
+# Build Rust
+/target
+**/*.rs.bk
+Cargo.lock.bak
+
+# Atlas généré par build.rs (tex3ds)
+/romfs/gfx/
+
+# Artefacts 3DS copiés à la racine par `make`
+/*.3dsx
+/*.elf
+/*.smdh
+/*.cia
+/*.romfs
+
+# Éditeurs / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Environnement local
+.direnv/
+.envrc

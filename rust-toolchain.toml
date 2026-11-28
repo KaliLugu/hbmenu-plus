@@ -1,0 +1,4 @@
+# armv6k-nintendo-3ds est une cible tier 3 : nightly + build-std (géré par cargo-3ds)
+[toolchain]
+channel = "nightly"
+components = ["rust-src"]

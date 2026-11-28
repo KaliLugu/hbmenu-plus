@@ -1,0 +1,69 @@
+# Dependabot ne suit pas les dépendances git (ctru-rs) : ce job fait un
+# `cargo update` hebdomadaire, vérifie que ça compile et ouvre une PR.
+name: cargo update
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"   # lundi 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Paquets système
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends clang libclang-dev make curl ca-certificates git
+
+      - name: Environnement devkitPro
+        run: |
+          echo "DEVKITPRO=/opt/devkitpro" >> "$GITHUB_ENV"
+          echo "DEVKITARM=/opt/devkitpro/devkitARM" >> "$GITHUB_ENV"
+          echo "/opt/devkitpro/devkitARM/bin" >> "$GITHUB_PATH"
+          echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
+
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install
+
+      - name: cargo update
+        id: update
+        run: |
+          cargo update 2>&1 | tee update.log
+          {
+            echo 'log<<EOF'
+            cat update.log
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+          rm update.log
+
+      # Les PR ouvertes avec GITHUB_TOKEN ne déclenchent pas la CI :
+      # on vérifie donc le build ici, avant d'ouvrir la PR.
+      - name: Build de vérification
+        run: |
+          cargo install --locked cargo-3ds
+          make
+
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: deps/cargo-update
+          commit-message: "deps: cargo update"
+          title: "deps: cargo update"
+          body: |
+            Mise à jour automatique de `Cargo.lock` (build 3DS vérifié).
+
+            ```
+            ${{ steps.update.outputs.log }}
+            ```
+          add-paths: Cargo.lock
+          delete-branch: true

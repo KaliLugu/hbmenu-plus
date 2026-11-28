@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fmt:
+    name: Formatage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # rustup est préinstallé sur les runners GitHub ; il lit rust-toolchain.toml
+      - run: rustup toolchain install && rustup component add rustfmt
+      - run: cargo fmt --check
+
+  test:
+    name: Tests (logique portable)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --lib
+
+  build:
+    name: Build 3DS
+    runs-on: ubuntu-latest
+    # Image officielle : devkitARM + libctru + outils 3DS (3dsxtool, smdhtool…)
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Paquets système (clang pour bindgen, make)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends clang libclang-dev make curl ca-certificates
+
+      - name: Environnement devkitPro
+        run: |
+          echo "DEVKITPRO=/opt/devkitpro" >> "$GITHUB_ENV"
+          echo "DEVKITARM=/opt/devkitpro/devkitARM" >> "$GITHUB_ENV"
+          echo "/opt/devkitpro/devkitARM/bin" >> "$GITHUB_PATH"
+          echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
+
+      - name: Rust (toolchain de rust-toolchain.toml)
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo-3ds
+        run: command -v cargo-3ds || cargo install --locked cargo-3ds
+
+      - name: Build
+        run: make
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hbc-rs-${{ github.sha }}
+          path: |
+            hbc-rs.3dsx
+            hbc-rs.elf
+            hbc-rs.smdh
+          if-no-files-found: error

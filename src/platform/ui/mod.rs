@@ -1,0 +1,217 @@
+//! Machine à états de l'interface (port de `ui.c` et de la boucle de `drawing.c`).
+
+pub mod background;
+pub mod menu;
+pub mod screens;
+pub mod titleselect;
+
+use std::sync::Arc;
+
+use super::gfx::{img, DrawMode, Gfx};
+use super::input::Input;
+use super::launch;
+use super::worker::{Ctx, Worker};
+use super::Shared;
+use crate::logic::lang::{self, StrId};
+
+const STACK_DEPTH: usize = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiState {
+    Null,
+    Menu,
+    Error,
+    Reboot,
+    TitleSelect,
+    NetLoader,
+    NetSender,
+}
+
+/// Pile d'états de l'interface.
+pub struct Ui {
+    stack: Vec<UiState>,
+    /// Une tâche du worker est en cours : l'état courant n'est pas mis à jour.
+    pub busy: bool,
+    should_exit: bool,
+}
+
+impl Ui {
+    fn new() -> Ui {
+        Ui {
+            stack: vec![UiState::Null],
+            busy: false,
+            should_exit: false,
+        }
+    }
+
+    pub fn current(&self) -> UiState {
+        *self.stack.last().unwrap()
+    }
+
+    pub fn enter_state(&mut self, s: UiState) {
+        self.busy = false;
+        if self.current() == s || self.stack.len() >= STACK_DEPTH {
+            return;
+        }
+        self.stack.push(s);
+    }
+
+    pub fn exit_state(&mut self) {
+        if self.stack.len() > 1 {
+            self.stack.pop();
+        }
+    }
+
+    pub fn exit_loop(&mut self) {
+        self.should_exit = true;
+    }
+}
+
+pub struct App {
+    pub ui: Ui,
+    pub input: Input,
+    pub shared: Arc<Shared>,
+    pub worker: Worker,
+    pub irrst: bool,
+    pub system_model: u8,
+    pub hb_kill: ctru_sys::Handle,
+    pub lang: usize,
+    pub menu: menu::MenuView,
+    pub bg: background::Background,
+    pub error: (String, String),
+    pub rebooting: bool,
+    pub title_select: titleselect::TitleSelect,
+    /// En dernier : les textures des autres champs sont libérées avant citro3d.
+    pub gfx: Gfx,
+}
+
+impl App {
+    pub fn new(
+        gfx: Gfx,
+        shared: Arc<Shared>,
+        worker: Worker,
+        irrst: bool,
+        system_model: u8,
+    ) -> App {
+        let version = format!("{} \u{E01D} {}", shared.loader.name, env!("HBMENU_VERSION"));
+        App {
+            ui: Ui::new(),
+            input: Input::default(),
+            gfx,
+            lang: shared.lang,
+            shared,
+            worker,
+            irrst,
+            system_model,
+            hb_kill: launch::hb_kill_handle(),
+            menu: menu::MenuView::default(),
+            bg: background::Background::new(version),
+            error: (String::new(), String::new()),
+            rebooting: false,
+            title_select: titleselect::TitleSelect::default(),
+        }
+    }
+
+    pub fn str(&self, id: StrId) -> &'static str {
+        lang::get(self.lang, id)
+    }
+
+    /// Envoie une tâche au worker et passe en mode « occupé ».
+    pub fn schedule(&mut self, job: impl FnOnce(&Ctx) + Send + 'static) {
+        self.ui.busy = true;
+        self.worker.schedule(Box::new(job));
+    }
+
+    /// Affiche un écran d'erreur (port de `errorScreen`).
+    pub fn error_screen(&mut self, title: String, msg: String) {
+        self.error = (title, msg);
+        self.ui.enter_state(UiState::Error);
+    }
+
+    /// Une trame de logique ; `false` pour quitter.
+    pub fn update(&mut self) -> bool {
+        self.input = Input::scan(self.irrst);
+        while let Some(effect) = self.worker.try_recv() {
+            effect(self);
+        }
+        self.bg.update(&self.input, self.gfx.frames);
+
+        if !self.ui.busy {
+            match self.ui.current() {
+                UiState::Menu => self.menu_update(),
+                UiState::Error => self.error_update(),
+                UiState::Reboot => self.reboot_update(),
+                UiState::TitleSelect => self.title_select_update(),
+                UiState::NetLoader => self.netloader_update(),
+                UiState::NetSender => self.netsender_update(),
+                UiState::Null => {}
+            }
+        }
+        !self.ui.should_exit
+    }
+
+    /// Une trame de rendu (port de `drawingFrame`).
+    pub fn draw_frame(&mut self) {
+        let iod = unsafe { ctru_sys::osGet3DSliderState() } / 3.0;
+        self.gfx.begin_frame();
+
+        self.gfx.draw_on(0);
+        self.draw_top(-iod);
+        if iod > 0.0 {
+            self.gfx.draw_on(1);
+            self.draw_top(iod);
+        }
+
+        self.gfx.draw_on(2);
+        self.draw_bottom();
+        self.gfx.end_frame();
+    }
+
+    fn draw_top(&mut self, iod: f32) {
+        if iod <= 0.0 {
+            self.gfx.set_projection_top();
+        }
+        self.bg.draw_top(&mut self.gfx, iod);
+        if self.ui.current() == UiState::Menu {
+            self.menu_draw_top();
+        }
+        self.gfx.set_mode(DrawMode::Drawing);
+        self.gfx.set_z(0.0);
+        self.gfx.fade_overlay(400.0, 240.0);
+    }
+
+    fn draw_bottom(&mut self) {
+        self.gfx.set_projection_bottom();
+        self.bg.draw_bottom(&mut self.gfx);
+        match self.ui.current() {
+            UiState::Menu => self.menu_draw_bottom(),
+            UiState::Error => self.error_draw_bottom(),
+            UiState::Reboot => self.reboot_draw_bottom(),
+            UiState::TitleSelect => self.title_select_draw_bottom(),
+            UiState::NetLoader => self.netloader_draw_bottom(),
+            UiState::NetSender => self.netsender_draw_bottom(),
+            UiState::Null => {}
+        }
+
+        if self.ui.busy {
+            // Icône « occupé »
+            let g = &mut self.gfx;
+            g.set_mode(DrawMode::Drawing);
+            g.set_z(0.0);
+            g.with_color(0x80FF_FFFF);
+            g.quad(0.0, 80.0, 320.0, 100.0);
+            for i in 0..8 {
+                let angle = (i as f32 / 8.0 + g.busy_counter) * core::f32::consts::TAU;
+                let x = 320.0 / 2.0 + 24.0 * angle.cos();
+                let y = 240.0 / 2.0 + 24.0 * angle.sin();
+                g.image_draw(img::LOADING, 0xFFFF_FFFF, x - 4.0, y - 4.0);
+            }
+            g.busy_counter += g.frames as f32 * 0.5 / 60.0;
+            g.text_color(0xFF00_0000);
+            let s = lang::get(self.lang, StrId::Loading);
+            g.text_in_box(s, 0, 0.5, 0.5, 170.0, 0.0, 320.0);
+        }
+
+        self.gfx.fade_overlay(320.0, 240.0);
+    }
+}
