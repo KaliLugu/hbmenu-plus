@@ -63,7 +63,7 @@ jobs:
       - name: Build
         run: make
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hbc-rs-${{ github.sha }}
           path: |
