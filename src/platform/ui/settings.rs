@@ -9,9 +9,9 @@ use crate::platform::sys::keys;
 use crate::platform::theme::ActiveTheme;
 use crate::platform::{SETTINGS_PATH, THEMES_DIR};
 
-const ROWS: usize = 5;
+const ROWS: usize = 6;
 const ROW_Y: f32 = 48.0;
-const ROW_H: f32 = 30.0;
+const ROW_H: f32 = 28.0;
 
 #[derive(Default)]
 pub struct SettingsView {
@@ -67,7 +67,11 @@ impl App {
             1 => s.wave = !s.wave,
             2 => s.bubbles = !s.bubbles,
             3 => s.logo_motion = !s.logo_motion,
-            _ => s.clock = !s.clock,
+            4 => s.clock = !s.clock,
+            _ => {
+                s.auto_update = !s.auto_update;
+                return;
+            }
         }
         self.theme.effects = self.settings.effective(&self.theme.theme.effects);
     }
@@ -159,6 +163,10 @@ impl App {
                 self.ext(Ext::Clock),
                 self.toggle_label(s.clock, fx.clock).into(),
             ),
+            (
+                self.ext(Ext::AutoUpdate),
+                self.toggle_label(s.auto_update, true).into(),
+            ),
         ];
         let (title, help, sel) = (
             self.ext(Ext::Settings),
@@ -181,8 +189,8 @@ impl App {
                 g.quad(8.0, y + 2.0, 304.0, ROW_H - 4.0);
             }
             g.text_color(g.pal.text);
-            g.text_in_box(label, -1, 0.55, 0.55, y + 20.0, 16.0, 160.0);
-            g.text_in_box(value, 1, 0.55, 0.55, y + 20.0, 140.0, 304.0);
+            g.text_in_box(label, -1, 0.55, 0.55, y + 19.0, 16.0, 160.0);
+            g.text_in_box(value, 1, 0.55, 0.55, y + 19.0, 140.0, 304.0);
         }
         g.text_in_box(help, 0, 0.45, 0.45, 224.0, 8.0, 312.0);
     }

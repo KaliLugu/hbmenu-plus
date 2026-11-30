@@ -11,6 +11,8 @@ pub struct Settings {
     pub bubbles: bool,
     pub logo_motion: bool,
     pub clock: bool,
+    /// Vérifier et installer les releases GitHub au démarrage.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -21,6 +23,7 @@ impl Default for Settings {
             bubbles: true,
             logo_motion: true,
             clock: true,
+            auto_update: true,
         }
     }
 }
@@ -56,6 +59,7 @@ impl Settings {
             ("bubbles", &mut s.bubbles),
             ("logo_motion", &mut s.logo_motion),
             ("clock", &mut s.clock),
+            ("auto_update", &mut s.auto_update),
         ] {
             if let Some(Value::Bool(b)) = g.get(k) {
                 *slot = *b;
@@ -66,12 +70,13 @@ impl Settings {
 
     pub fn to_cfg(&self) -> String {
         format!(
-            "# Paramètres de hbc-rs\nsettings = {{\n  theme = {};\n  wave = {};\n  bubbles = {};\n  logo_motion = {};\n  clock = {};\n}};\n",
+            "# Paramètres de hbc-rs\nsettings = {{\n  theme = {};\n  wave = {};\n  bubbles = {};\n  logo_motion = {};\n  clock = {};\n  auto_update = {};\n}};\n",
             quote(&self.theme),
             self.wave,
             self.bubbles,
             self.logo_motion,
-            self.clock
+            self.clock,
+            self.auto_update
         )
     }
 
@@ -109,6 +114,7 @@ mod tests {
             bubbles: true,
             logo_motion: false,
             clock: true,
+            auto_update: false,
         };
         assert_eq!(Settings::parse(&s.to_cfg()), s);
         assert_eq!(Settings::parse("n'importe quoi"), Settings::default());

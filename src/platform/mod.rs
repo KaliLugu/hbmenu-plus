@@ -9,6 +9,7 @@ pub mod text;
 pub mod theme;
 pub mod titles;
 pub mod ui;
+pub mod update;
 pub mod worker;
 
 use std::sync::{Arc, Mutex, RwLock};
@@ -35,6 +36,8 @@ pub struct Shared {
     pub assocs: RwLock<Arc<Vec<MenuEntry>>>,
     pub netloader: NetState,
     pub netsender: NetState,
+    /// Tenu pendant le remplacement du `.3dsx` par la mise à jour.
+    pub install_lock: Mutex<()>,
 }
 
 fn system_info() -> (u8, usize) {
@@ -58,7 +61,7 @@ fn system_info() -> (u8, usize) {
 /// Point d'entrée (port de `main.c`).
 pub fn run() {
     unsafe { csys::osSetSpeedupEnable(true) };
-    let _romfs = ctru::services::romfs::RomFS::new().unwrap_or_else(|_| sys::panic_break());
+    let romfs = ctru::services::romfs::RomFS::new().unwrap_or_else(|_| sys::panic_break());
 
     menu::ensure_startup_dirs(ROOT_BASE);
     unsafe {
@@ -69,6 +72,9 @@ pub fn run() {
     let (system_model, lang) = system_info();
 
     let gfx = gfx::Gfx::new();
+    // La RomFS ne sert qu'à charger l'atlas : la démonter referme le `.3dsx`,
+    // que la mise à jour peut alors remplacer.
+    drop(romfs);
     let shared = Arc::new(Shared {
         loader: Loader::init(),
         lang,
@@ -76,11 +82,15 @@ pub fn run() {
         assocs: RwLock::new(Arc::new(Vec::new())),
         netloader: NetState::default(),
         netsender: NetState::default(),
+        install_lock: Mutex::new(()),
     });
     let worker = worker::Worker::spawn(shared.clone());
 
     let mut app = ui::App::new(gfx, shared.clone(), worker, irrst, system_model);
     app.schedule(ui::menu::startup_job);
+    if app.settings.auto_update {
+        update::spawn(shared.clone(), app.worker.effect_sender());
+    }
 
     while unsafe { csys::aptMainLoop() } {
         if !app.update() {
@@ -92,6 +102,8 @@ pub fn run() {
     shared.netloader.cancel();
     shared.netsender.cancel();
     app.worker.shutdown();
+    // Ne pas quitter au milieu du remplacement du `.3dsx`.
+    let _install = shared.install_lock.lock();
     shared.loader.deinit();
     drop(app);
     unsafe {

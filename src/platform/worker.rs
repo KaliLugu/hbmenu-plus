@@ -30,6 +30,7 @@ impl Ctx {
 pub struct Worker {
     jobs: Option<Sender<Job>>,
     effects: Receiver<Effect>,
+    effects_tx: Sender<Effect>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -37,6 +38,7 @@ impl Worker {
     pub fn spawn(shared: Arc<Shared>) -> Worker {
         let (jtx, jrx) = channel::<Job>();
         let (etx, erx) = channel::<Effect>();
+        let effects_tx = etx.clone();
         let thread = std::thread::Builder::new()
             .name("worker".into())
             .stack_size(256 * 1024)
@@ -53,6 +55,7 @@ impl Worker {
         Worker {
             jobs: Some(jtx),
             effects: erx,
+            effects_tx,
             thread: Some(thread),
         }
     }
@@ -61,6 +64,11 @@ impl Worker {
         if let Some(j) = &self.jobs {
             let _ = j.send(job);
         }
+    }
+
+    /// Pour un thread autre que le worker qui veut aussi poster des effets.
+    pub fn effect_sender(&self) -> Sender<Effect> {
+        self.effects_tx.clone()
     }
 
     pub fn try_recv(&self) -> Option<Effect> {

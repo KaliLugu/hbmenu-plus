@@ -1,7 +1,7 @@
 //! Accès bas niveau à libctru : symboles non exposés par `ctru-sys`,
 //! constantes, helpers, et système de fichiers SD avec attributs.
 
-use core::ffi::{c_char, c_long, c_void};
+use core::ffi::{c_char, c_int, c_long, c_void};
 use std::io;
 
 use crate::logic::menu::{DirEnt, Fs, StdFs};
@@ -22,6 +22,9 @@ extern "C" {
     pub static mut __system_retAddr: Option<unsafe extern "C" fn()>;
     /// IP locale en ordre réseau (bloquée dans les bindings `ctru-sys`).
     pub fn gethostid() -> c_long;
+    /// argv reçu du loader (`argv[0]` : chemin du `.3dsx`).
+    pub static __system_argc: c_int;
+    pub static __system_argv: *mut *mut c_char;
 }
 
 pub fn failed(r: ctru_sys::Result) -> bool {
