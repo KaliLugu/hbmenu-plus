@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Versions des actions utilisées dans .github/workflows
+  # Versions of the actions used in .github/workflows
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -8,7 +8,7 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # Dépendances crates.io (les dépendances git sont gérées par cargo-update.yml)
+  # crates.io dependencies (git dependencies are handled by cargo-update.yml)
   - package-ecosystem: cargo
     directory: /
     schedule:
