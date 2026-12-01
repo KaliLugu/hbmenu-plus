@@ -90,6 +90,8 @@ pub struct App {
     pub settings_view: settings::SettingsView,
     pub themes: Vec<Theme>,
     pub theme: ActiveTheme,
+    /// Message de la mise à jour automatique, sur l'écran du haut.
+    pub update_notice: Option<String>,
     /// En dernier : les textures des autres champs sont libérées avant citro3d.
     pub gfx: Gfx,
 }
@@ -125,6 +127,7 @@ impl App {
             settings_view: settings::SettingsView::default(),
             themes,
             theme,
+            update_notice: None,
         };
         app.apply_theme(theme_idx);
         app
@@ -196,9 +199,25 @@ impl App {
             UiState::Settings => self.settings_draw_top(),
             _ => {}
         }
+        if self.ui.current() == UiState::Menu {
+            self.update_notice_draw_top();
+        }
         self.gfx.set_mode(DrawMode::Drawing);
         self.gfx.set_z(0.0);
         self.gfx.fade_overlay(400.0, 240.0);
+    }
+
+    fn update_notice_draw_top(&mut self) {
+        let Some(msg) = &self.update_notice else {
+            return;
+        };
+        let g = &mut self.gfx;
+        g.set_mode(DrawMode::Drawing);
+        g.set_z(0.4);
+        g.with_color(g.pal.bar);
+        g.quad(0.0, 22.0, 400.0, 22.0);
+        g.text_color(g.pal.text);
+        g.text_in_box(msg, 0, 0.5, 0.5, 38.0, 8.0, 392.0);
     }
 
     fn draw_bottom(&mut self) {

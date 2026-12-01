@@ -34,10 +34,10 @@ def rust_lit(s):
         else: r += ch
     return '"' + r + '"'
 lines = []
-lines.append('// Généré depuis 3ds-hbmenu/source/language.c — ne pas éditer à la main.')
-lines.append('// Régénérer : python3 tools/gen_lang.py <language.c> <language.h> > src/logic/lang_table.rs')
+lines.append('// Generated from 3ds-hbmenu/source/language.c — do not edit by hand.')
+lines.append('// Regenerate: python3 tools/gen_lang.py <language.c> <language.h> > src/logic/lang_table.rs')
 lines.append('')
-lines.append('/// Identifiants des chaînes traduites (même ordre que `StrId` en C).')
+lines.append('/// Translated string identifiers (same order as `StrId` in C).')
 lines.append('#[derive(Clone, Copy, Debug, PartialEq, Eq)]')
 lines.append('#[repr(usize)]')
 lines.append('pub enum StrId {')
@@ -46,7 +46,7 @@ lines.append('}')
 lines.append('')
 lines.append('pub const STR_COUNT: usize = %d;' % len(ids))
 lines.append('')
-lines.append('/// `STRINGS[id][langue]`, langues indexées comme `CFG_Language` (JP=0, EN=1…).')
+lines.append('/// `STRINGS[id][lang]`, languages indexed like `CFG_Language` (JP=0, EN=1…).')
 lines.append('pub static STRINGS: [[Option<&str>; 16]; STR_COUNT] = [')
 for i in ids:
     blk = blocks.get(i)

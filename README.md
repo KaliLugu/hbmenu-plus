@@ -1,114 +1,148 @@
 # hbc-rs
 
-Réécriture en Rust du Homebrew Launcher 3DS, portée depuis
-[3ds-hbmenu](https://github.com/devkitPro/3ds-hbmenu) (dossier `../3ds-hbmenu`).
-Même comportement, mêmes graphismes, mêmes traductions.
+A Rust rewrite of the 3DS Homebrew Launcher, ported from
+[3ds-hbmenu](https://github.com/devkitPro/3ds-hbmenu) (folder `../3ds-hbmenu`).
+Same behavior, same graphics, same translations.
 
-## Fonctionnalités portées
+## Ported features
 
-- Liste des `.3dsx` de `sdmc:/3ds/`, navigation dans les dossiers, fichiers cachés ignorés
-- Bundles d'application (`Dossier/Dossier.3dsx` ou `Dossier/boot.3dsx`), SMDH intégré ou externe (`.smdh`, `icon.smdh`)
-- Raccourcis XML `<shortcut>` (exécutable, arguments, icône, nom, description, auteur)
-- Descripteurs (`<targets>`, `<services>`) et sélecteur de titre cible
-- Associations de fichiers (`sdmc:/config/3ds-hbmenu/fileassoc/*.cfg`, format libconfig, `%f`)
-- Favoris (SELECT, fichiers `.star`), tri favoris → dossiers → nom
-- Netloader 3dslink (Y) et netsender vers une autre 3DS (X)
-- Loaders Rosalina (`hb:ldr`) et *hax 2.x (bootloader, memmaps), retour HOME, redémarrage
-- Rendu citro3d : vague, bulles, 3D stéréo, police système, icônes, défilement tactile et C-stick
-- 12 langues (table générée depuis `language.c`)
+- Lists the `.3dsx` files in `sdmc:/3ds/`, folder navigation, hidden files ignored
+- Application bundles (`Folder/Folder.3dsx` or `Folder/boot.3dsx`), embedded or external SMDH (`.smdh`, `icon.smdh`)
+- `<shortcut>` XML shortcuts (executable, arguments, icon, name, description, author)
+- Descriptors (`<targets>`, `<services>`) and target title selector
+- File associations (`sdmc:/config/3ds-hbmenu/fileassoc/*.cfg`, libconfig format, `%f`)
+- Favorites (SELECT, `.star` files), sorted favorites → folders → name
+- 3dslink netloader (Y) and netsender to another 3DS (X)
+- Rosalina (`hb:ldr`) and *hax 2.x (bootloader, memmaps) loaders, return to HOME, reboot
+- citro3d rendering: wave, bubbles, stereoscopic 3D, system font, icons, touch and C-stick scrolling
+- 12 languages (table generated from `language.c`)
 
-## Paramètres et thèmes (ajouts de hbc-rs)
+## Settings and themes (hbc-rs additions)
 
-La clé à molette en bas à droite ouvre les paramètres : choix du thème (aperçu
-immédiat) et activation de la vague, des bulles, de l'animation du logo et de
-l'horloge. B enregistre dans `sdmc:/config/3ds-hbmenu/settings.cfg`.
-START garde le comportement d'origine.
+The wrench in the bottom-right corner opens the settings: theme selection
+(instant preview) and toggles for the wave, bubbles, logo animation, clock,
+and automatic updates. B saves to `sdmc:/config/3ds-hbmenu/settings.cfg`.
+START keeps its original behavior.
 
-Les thèmes s'installent dans `sdmc:/config/3ds-hbmenu/themes/<dossier>/` :
-un `theme.cfg` avec les couleurs, les images de fond PNG, le logo ou un titre
-texte, et les effets. Le format complet est décrit dans
+Themes are installed in `sdmc:/config/3ds-hbmenu/themes/<folder>/`:
+a `theme.cfg` with the colors, PNG background images, the logo or a text
+title, and the effects. The full format is described in
 [`themes/README.md`](themes/README.md).
 
-### Thèmes fournis
+### Bundled themes
 
-| Dossier   | Nom          | Ce qu'il montre                                     |
+| Folder    | Name         | What it showcases                                   |
 |-----------|--------------|-----------------------------------------------------|
-| `nuit`    | Nuit étoilée | fonds en image, couleurs sombres, vague translucide |
-| `sakura`  | Sakura       | titre texte (japonais), bulles teintées en pétales  |
-| `minimal` | Minimal      | aucune image, aucun effet, couleurs unies           |
-| `retro`   | Rétro GB     | logo PNG pixel, palette 4 couleurs, effets coupés   |
-| `ocean`   | Océan        | logo PNG, rayons de lumière, vague et bulles        |
+| `nuit`    | Nuit étoilée | image backgrounds, dark colors, translucent wave    |
+| `sakura`  | Sakura       | text title (Japanese), petal-tinted bubbles         |
+| `minimal` | Minimal      | no images, no effects, flat colors                  |
+| `retro`   | Rétro GB     | pixel PNG logo, 4-color palette, effects disabled   |
+| `ocean`   | Océan        | PNG logo, light rays, wave and bubbles              |
 
-### Installer un thème
+### Installing a theme
 
-1. Lancer hbc-rs une première fois (il crée `sdmc:/config/3ds-hbmenu/themes/`).
-2. Copier un ou plusieurs dossiers de `themes/` dans ce dossier de la SD
-   (par exemple `sdmc:/config/3ds-hbmenu/themes/nuit/theme.cfg`).
-3. Toucher la clé à molette, choisir le thème avec ◀ ▶, puis B pour enregistrer.
+1. Run hbc-rs once (it creates `sdmc:/config/3ds-hbmenu/themes/`).
+2. Copy one or more folders from `themes/` into that folder on the SD card
+   (for example `sdmc:/config/3ds-hbmenu/themes/nuit/theme.cfg`).
+3. Tap the wrench, pick the theme with ◀ ▶, then press B to save.
 
-Pour créer son propre thème, partir d'un exemple : seul `theme.cfg` est
-obligatoire, toute clé absente garde la valeur d'origine.
+To make your own theme, start from an example: only `theme.cfg` is
+required, and any missing key keeps its original value.
+
+## Automatic updates
+
+At startup, if the "Auto updates" option is enabled (the default), a thread
+queries `https://api.github.com/repos/KaliLugu/hbmenu-plus/releases/latest`:
+
+- no Wi-Fi, no release, no `boot.3dsx` asset, or version not newer: nothing
+  happens and nothing is displayed;
+- otherwise `boot.3dsx` is downloaded, checked (advertised size, `3DSX`
+  header), then replaces the running `.3dsx` (`argv[0]`, `sdmc:/boot.3dsx` by
+  default). The old one is kept alongside as `.bak`. A banner on the top
+  screen shows progress; the new version runs on the next launch.
+
+Never updated: a development build (version `v1.2.3-4-gabc1234`, i.e. not
+exactly on a tag) and a launch through 3dslink. The TLS certificate is not
+verified (the console's store doesn't know GitHub's current authorities).
+
+## Publishing a release
+
+1. Bump `version` in `Cargo.toml` and commit.
+2. `git tag v0.2.0 && git push origin v0.2.0` (the tag must match the
+   `Cargo.toml` version, in the form `vX.Y.Z`).
+3. The `release.yml` workflow builds and publishes the release with:
+
+| File          | Purpose                                                             |
+|---------------|---------------------------------------------------------------------|
+| `boot.3dsx`   | **required**: the launcher, at the root of the SD card; the name the updater looks for |
+| `themes.zip`  | example themes, to extract into `sdmc:/config/3ds-hbmenu/themes/`   |
+| `hbc-rs.elf`  | symbols, to decode a crash address (`arm-none-eabi-addr2line`)      |
+
+A pre-release ("pre-release" checkbox) is not offered to users.
 
 ## Structure
 
 ```
 src/
-├── logic/      portable, testé sur PC (cargo test)
-│   ├── menu.rs        scan d'un dossier, chargement des entrées, tri
-│   ├── fileassoc.rs   associations de fichiers
-│   ├── libconfig.rs   parseur libconfig minimal
-│   ├── xml.rs         mini-DOM XML (remplace tinyxml2)
+├── logic/      portable, tested on PC (cargo test)
+│   ├── menu.rs        folder scan, entry loading, sorting
+│   ├── fileassoc.rs   file associations
+│   ├── libconfig.rs   minimal libconfig parser
+│   ├── xml.rs         XML mini-DOM (replaces tinyxml2)
 │   ├── shortcut.rs, descriptor.rs, memmap.rs, smdh.rs, tdsx.rs
-│   ├── args.rs        tampon argv passé au homebrew
-│   ├── netproto.rs    protocole 3dslink (zlib par blocs)
-│   ├── theme.rs, settings.rs, image.rs   thèmes, paramètres, PNG → texture 3DS
-│   ├── lang.rs, lang_table.rs (généré), cfmt.rs (format printf)
+│   ├── args.rs        argv buffer passed to the homebrew
+│   ├── netproto.rs    3dslink protocol (chunked zlib)
+│   ├── theme.rs, settings.rs, image.rs   themes, settings, PNG → 3DS texture
+│   ├── update.rs, json.rs   latest GitHub release, version comparison
+│   ├── lang.rs, lang_table.rs (generated), cfmt.rs (printf formatting)
 │   └── path.rs
-└── platform/   3DS uniquement
-    ├── gfx.rs, text.rs   citro3d, atlas d'images, police système
-    ├── launch.rs         loaders Rosalina / *hax 2.x
+└── platform/   3DS only
+    ├── gfx.rs, text.rs   citro3d, image atlas, system font
+    ├── launch.rs         Rosalina / *hax 2.x loaders
     ├── net.rs            netloader / netsender
     ├── titles.rs, sys.rs, input.rs, worker.rs
-    ├── theme.rs          thème actif (textures chargées depuis la SD)
-    └── ui/               états : menu, fond, paramètres, erreur, reboot, sélecteur de titre, réseau
+    ├── theme.rs          active theme (textures loaded from the SD card)
+    ├── update.rs         automatic update (httpc, download, replacement)
+    └── ui/               states: menu, background, settings, error, reboot, title selector, network
 build.rs        shaders (picasso), atlas (tex3ds) → romfs/gfx/images.t3x, version
-gfx/default/    images du thème (images.t3s)
+gfx/default/    theme images (images.t3s)
 shaders/        drawing.pica, wave.pica
-themes/         thèmes installables d'exemple + documentation du format
-tools/          scripts de génération (voir « Outils »)
+themes/         example installable themes + format documentation
+tools/          generation scripts (see "Tools")
 ```
 
-Le thread principal gère l'affichage et les entrées. Les tâches longues (scan,
-lancement, réseau) tournent sur un thread de travail, qui renvoie ses effets à
-l'interface sous forme de closures appliquées à la trame suivante. Il n'y a pas
-d'état global partagé sans verrou.
+The main thread handles rendering and input. Long-running tasks (scanning,
+launching, networking) run on a worker thread, which sends its effects back
+to the UI as closures applied on the next frame. There is no shared global
+state without a lock.
 
-## Prérequis
+## Requirements
 
-- devkitPro avec `3ds-dev` (devkitARM, libctru, citro3d, picasso, tex3ds)
-- Rust nightly (fixé par `rust-toolchain.toml`) et `cargo install cargo-3ds`
+- devkitPro with `3ds-dev` (devkitARM, libctru, citro3d, picasso, tex3ds)
+- Rust nightly (pinned by `rust-toolchain.toml`) and `cargo install cargo-3ds`
 - clang (bindgen)
 
-## Commandes
+## Commands
 
 ```sh
-make          # build release, copie hbc-rs.3dsx / .elf / .smdh à la racine
-make boot     # idem + boot.3dsx, à copier à la racine de la SD
-make run      # build + envoi via 3dslink (netloader du hbmenu : touche Y)
-make test     # tests de la logique portable, sur PC
+make          # release build, copies hbc-rs.3dsx / .elf / .smdh to the root
+make boot     # same + boot.3dsx, to copy to the root of the SD card
+make run      # build + send via 3dslink (hbmenu netloader: Y button)
+make test     # tests for the portable logic, on PC
 make clean
 ```
 
-Atlas d'icônes intégré au `.3dsx` (batterie, Wi-Fi, bulles…) :
-`HBMENU_GFX=gfx/mon-atlas make` (dossier contenant un `images.t3s`). À ne pas
-confondre avec les thèmes installables, chargés depuis la SD à l'exécution.
+Icon atlas embedded in the `.3dsx` (battery, Wi-Fi, bubbles…):
+`HBMENU_GFX=gfx/my-atlas make` (a folder containing an `images.t3s`). Not to
+be confused with installable themes, which are loaded from the SD card at
+runtime.
 
-## Outils
+## Tools
 
-| Script | Rôle | Dépendances |
-|--------|------|-------------|
-| `tools/gen_themes.py` | régénère les 5 thèmes d'exemple dans `themes/` (images PNG + `theme.cfg`) | Python 3, Pillow ; police DejaVu si disponible |
-| `tools/gen_lang.py` | régénère `src/logic/lang_table.rs` depuis `language.c` / `language.h` de l'original | Python 3 |
+| Script | Purpose | Dependencies |
+|--------|---------|--------------|
+| `tools/gen_themes.py` | regenerates the 5 example themes in `themes/` (PNG images + `theme.cfg`) | Python 3, Pillow; DejaVu font if available |
+| `tools/gen_lang.py` | regenerates `src/logic/lang_table.rs` from the original's `language.c` / `language.h` | Python 3 |
 
 ```sh
 pip install pillow
@@ -116,25 +150,25 @@ python3 tools/gen_themes.py
 python3 tools/gen_lang.py ../3ds-hbmenu/source/language.c ../3ds-hbmenu/source/language.h > src/logic/lang_table.rs
 ```
 
-`make test` vérifie aussi que chaque thème de `themes/` se charge et que ses PNG
-se décodent.
+`make test` also checks that every theme in `themes/` loads and that its PNGs
+decode.
 
-## Différences avec l'original
+## Differences from the original
 
-Corrections de bugs du C, sans changement visible en usage normal :
+Fixes for bugs in the C code, with no visible change in normal use:
 
-- Bundle avec association de fichiers : le C ouvrait un pointeur NULL (`opendir(fileAssocEntry->path)`).
-- Netloader : bloc zlib de plus de 16 Kio = dépassement de tampon en C ; refusé ici.
-- Netloader : nom de fichier reçu avec `..` ou `/` en tête refusé (écriture hors de `sdmc:/3ds/`).
-- Netloader : en cas d'échec d'ouverture des sockets, le C refermait aussitôt l'écran d'erreur.
-- Netsender : l'IP saisie `192.168.001.010` est lue en décimal (le C pouvait l'interpréter en octal).
-- Descriptions SMDH non tronquées (le C utilisait la longueur du nom).
-- `sinf`/`cosf` approchés (`math-stubs.c`) remplacés par les fonctions standard.
-- `lzss.s` n'est pas porté : il n'était appelé nulle part.
+- Bundle with a file association: the C code opened a NULL pointer (`opendir(fileAssocEntry->path)`).
+- Netloader: a zlib chunk over 16 KiB caused a buffer overflow in C; rejected here.
+- Netloader: a received filename containing `..` or starting with `/` is rejected (writing outside `sdmc:/3ds/`).
+- Netloader: when opening the sockets failed, the C code closed the error screen immediately.
+- Netsender: the entered IP `192.168.001.010` is parsed as decimal (the C code could interpret it as octal).
+- SMDH descriptions are no longer truncated (the C code used the name's length).
+- Approximate `sinf`/`cosf` (`math-stubs.c`) replaced by the standard functions.
+- `lzss.s` is not ported: it was never called.
 
-## Crédits
+## Credits
 
-Code et graphismes d'origine : smea, fincs, GEMISIS, mtheall, WinterMute,
-Fluto, Arkhandar, dotjasp et les traducteurs listés dans le README de
-3ds-hbmenu. Le README d'origine autorise la réutilisation du code à condition
-de créditer ses auteurs.
+Original code and graphics: smea, fincs, GEMISIS, mtheall, WinterMute,
+Fluto, Arkhandar, dotjasp and the translators listed in the 3ds-hbmenu
+README. The original README allows reusing the code as long as its authors
+are credited.

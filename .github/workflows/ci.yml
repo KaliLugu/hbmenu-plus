@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -12,16 +12,16 @@ concurrency:
 
 jobs:
   fmt:
-    name: Formatage
+    name: Formatting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # rustup est préinstallé sur les runners GitHub ; il lit rust-toolchain.toml
+      # rustup is preinstalled on GitHub runners; it reads rust-toolchain.toml
       - run: rustup toolchain install && rustup component add rustfmt
       - run: cargo fmt --check
 
   test:
-    name: Tests (logique portable)
+    name: Tests (portable logic)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -32,24 +32,24 @@ jobs:
   build:
     name: Build 3DS
     runs-on: ubuntu-latest
-    # Image officielle : devkitARM + libctru + outils 3DS (3dsxtool, smdhtool…)
+    # Official image: devkitARM + libctru + 3DS tools (3dsxtool, smdhtool…)
     container: devkitpro/devkitarm:latest
     steps:
       - uses: actions/checkout@v7
 
-      - name: Paquets système (clang pour bindgen, make)
+      - name: System packages (clang for bindgen, make)
         run: |
           apt-get update
           apt-get install -y --no-install-recommends clang libclang-dev make curl ca-certificates
 
-      - name: Environnement devkitPro
+      - name: devkitPro environment
         run: |
           echo "DEVKITPRO=/opt/devkitpro" >> "$GITHUB_ENV"
           echo "DEVKITARM=/opt/devkitpro/devkitARM" >> "$GITHUB_ENV"
           echo "/opt/devkitpro/devkitARM/bin" >> "$GITHUB_PATH"
           echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
 
-      - name: Rust (toolchain de rust-toolchain.toml)
+      - name: Rust (toolchain from rust-toolchain.toml)
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"

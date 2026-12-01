@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Génère les thèmes d'exemple de hbc-rs dans themes/ (nécessite Pillow).
+"""Generates the hbc-rs sample themes into themes/ (requires Pillow).
 
     python3 tools/gen_themes.py
 
-Copier ensuite le contenu de themes/ dans sdmc:/config/3ds-hbmenu/themes/.
+Then copy the contents of themes/ to sdmc:/config/3ds-hbmenu/themes/.
 """
 
 import math
@@ -49,7 +49,7 @@ def write_theme(tid, cfg, images):
         img.save(os.path.join(d, name), optimize=True)
     with open(os.path.join(d, "theme.cfg"), "w", encoding="utf-8") as f:
         f.write(cfg.strip() + "\n")
-    print("thème", tid, ":", ", ".join(["theme.cfg"] + sorted(images)))
+    print("theme", tid, ":", ", ".join(["theme.cfg"] + sorted(images)))
 
 
 def cfg(meta, colors, effects, extra=""):
@@ -63,7 +63,7 @@ def cfg(meta, colors, effects, extra=""):
     return "theme = {\n" + "\n".join(lines) + "\n};"
 
 
-# --- Nuit étoilée ---------------------------------------------------------------
+# --- Nuit étoilée (starry night) ---------------------------------------------------------------
 
 def nuit():
     rnd = random.Random(1)
@@ -84,7 +84,7 @@ def nuit():
             glow = Image.alpha_composite(glow, halo.filter(ImageFilter.GaussianBlur(14)))
         out = Image.alpha_composite(img.convert("RGBA"), glow)
         if moon:
-            # Croissant : disque moins un disque décalé, posé sur le halo
+            # Crescent: a disc minus an offset disc, drawn over the halo
             mask = Image.new("L", size, 0)
             md = ImageDraw.Draw(mask)
             md.ellipse([mx - 20, my - 20, mx + 20, my + 20], fill=255)
@@ -172,7 +172,7 @@ def minimal():
     )
 
 
-# --- Rétro (Game Boy) ---------------------------------------------------------------
+# --- Retro (Game Boy) ---------------------------------------------------------------
 
 GB = ["#0F380F", "#306230", "#8BAC0F", "#9BBC0F"]
 
@@ -184,14 +184,14 @@ def retro():
         w, h = size[0] // scale, size[1] // scale
         img = Image.new("RGB", (w, h), c[3])
         d = ImageDraw.Draw(img)
-        # Collines en escalier et soleil
+        # Stepped hills and sun
         for x in range(w):
             hill = int(h * 0.72 + 6 * math.sin(x / 9.0) + 3 * math.sin(x / 3.7))
             d.line([(x, hill), (x, h)], fill=c[2])
             hill2 = int(h * 0.86 + 4 * math.sin(x / 6.0 + 1))
             d.line([(x, hill2), (x, h)], fill=c[1])
         d.rectangle([w - 26, 6, w - 14, 18], fill=c[2])
-        for y in range(0, h, 2):  # trame
+        for y in range(0, h, 2):  # scanlines
             for x in range((y // 2) % 2, w, 4):
                 if img.getpixel((x, y)) == c[3]:
                     img.putpixel((x, y), c[2] if y < h * 0.3 else c[3])
@@ -206,12 +206,12 @@ def retro():
                     d.rectangle([x, y, x + cell - 1, y + cell - 1], fill=c[2])
         return img
 
-    # Logo pixel : texte rendu petit puis agrandi sans lissage
+    # Pixel logo: text rendered small, then upscaled without smoothing
     f = font("DejaVuSansMono-Bold.ttf", 14)
     small = Image.new("RGBA", (110, 22), (0, 0, 0, 0))
     ImageDraw.Draw(small).text((2, 2), "HOMEBREW", font=f, fill=c[0] + (255,))
     small = small.crop(small.getbbox())
-    # Ombre décalée de 2 px dans la teinte moyenne, texte par-dessus
+    # Shadow offset by 2 px in the mid shade, text on top
     shadow = Image.new("RGBA", (small.width + 2, small.height + 2), (0, 0, 0, 0))
     shadow.paste(Image.new("RGBA", small.size, c[1] + (255,)), (2, 2), small)
     shadow.alpha_composite(small, (0, 0))
@@ -231,7 +231,7 @@ def retro():
     )
 
 
-# --- Océan ------------------------------------------------------------------------
+# --- Ocean ------------------------------------------------------------------------
 
 def ocean():
     rnd = random.Random(5)
@@ -248,7 +248,7 @@ def ocean():
     top = rays(gradient(TOP, "#4FC3F7", "#0277BD"), 7)
     bottom = rays(gradient(BOT, "#0277BD", "#01325E"), 4)
     d = ImageDraw.Draw(bottom)
-    # Sable et algues
+    # Sand and seaweed
     for x in range(0, BOT[0], 2):
         y = 222 + int(4 * math.sin(x / 17.0))
         d.line([(x, y), (x, 240)], fill=(214, 190, 140, 255))

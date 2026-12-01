@@ -33,6 +33,11 @@ pub enum Ext {
     DefaultTheme,
     By,
     SettingsHelp,
+    AutoUpdate,
+    /// `%s` : tag de la release.
+    UpdateDownloading,
+    UpdateInstalled,
+    UpdateFailed,
 }
 
 pub fn ext(lang: usize, id: Ext) -> &'static str {
@@ -121,6 +126,34 @@ pub fn ext(lang: usize, id: Ext) -> &'static str {
                 "\u{E006} Choisir   \u{E000} Modifier   \u{E001} Enregistrer"
             } else {
                 "\u{E006} Select   \u{E000} Change   \u{E001} Save"
+            }
+        }
+        Ext::AutoUpdate => {
+            if fr {
+                "Mises à jour auto"
+            } else {
+                "Auto updates"
+            }
+        }
+        Ext::UpdateDownloading => {
+            if fr {
+                "Téléchargement de la mise à jour %s…"
+            } else {
+                "Downloading update %s…"
+            }
+        }
+        Ext::UpdateInstalled => {
+            if fr {
+                "Mise à jour %s installée : redémarre le launcher"
+            } else {
+                "Update %s installed: restart the launcher"
+            }
+        }
+        Ext::UpdateFailed => {
+            if fr {
+                "Échec de la mise à jour %s"
+            } else {
+                "Update %s failed"
             }
         }
     }

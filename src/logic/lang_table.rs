@@ -1,7 +1,7 @@
-// Généré depuis 3ds-hbmenu/source/language.c — ne pas éditer à la main.
-// Régénérer : python3 tools/gen_lang.py <language.c> <language.h> > src/logic/lang_table.rs
+// Generated from 3ds-hbmenu/source/language.c — do not edit by hand.
+// Regenerate: python3 tools/gen_lang.py <language.c> <language.h> > src/logic/lang_table.rs
 
-/// Identifiants des chaînes traduites (même ordre que `StrId` en C).
+/// Translated string identifiers (same order as `StrId` in C).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
 pub enum StrId {
@@ -35,7 +35,7 @@ pub enum StrId {
 
 pub const STR_COUNT: usize = 26;
 
-/// `STRINGS[id][langue]`, langues indexées comme `CFG_Language` (JP=0, EN=1…).
+/// `STRINGS[id][lang]`, languages indexed like `CFG_Language` (JP=0, EN=1…).
 pub static STRINGS: [[Option<&str>; 16]; STR_COUNT] = [
     // StrId_Loading
     [

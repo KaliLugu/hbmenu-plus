@@ -1,10 +1,10 @@
-# Enveloppe autour de cargo-3ds : compile puis copie les artefacts à la racine.
-#   make            -> build release + copie
-#   make debug      -> build debug + copie
-#   make run        -> build release + envoi 3dslink (netloader : touche Y dans le hbmenu)
-#   make boot       -> build release + copie en boot.3dsx (à mettre à la racine de la SD)
-#   make test       -> tests de la logique portable, sur PC
-#   make clean      -> cargo clean + suppression des artefacts copiés
+# Wrapper around cargo-3ds: builds, then copies the artifacts to the root.
+#   make            -> release build + copy
+#   make debug      -> debug build + copy
+#   make run        -> release build + send via 3dslink (netloader: Y button in hbmenu)
+#   make boot       -> release build + copy as boot.3dsx (goes at the root of the SD card)
+#   make test       -> portable logic tests, on PC
+#   make clean      -> cargo clean + remove the copied artifacts
 
 NAME    := hbc-rs
 TARGET  := armv6k-nintendo-3ds
@@ -25,7 +25,7 @@ debug:
 copy:
 	@for ext in $(EXTS); do \
 		f=target/$(TARGET)/$(PROFILE)/$(NAME).$$ext; \
-		if [ -f "$$f" ]; then cp "$$f" . && echo "copié : $(NAME).$$ext"; fi; \
+		if [ -f "$$f" ]; then cp "$$f" . && echo "copied: $(NAME).$$ext"; fi; \
 	done
 
 run: release
@@ -33,7 +33,7 @@ run: release
 
 boot: release
 	cp $(NAME).3dsx boot.3dsx
-	@echo "boot.3dsx prêt : copie-le à la racine de la carte SD"
+	@echo "boot.3dsx ready: copy it to the root of the SD card"
 
 test:
 	cargo test --lib

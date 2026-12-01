@@ -14,13 +14,13 @@ path = "src/lib.rs"
 name = "hbc-rs"
 path = "src/main.rs"
 
-# Dépendances portables (testées sur PC avec `cargo test`)
+# Portable dependencies (tested on PC with `cargo test`)
 [dependencies]
 quick-xml = "0.42"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 png = "0.18"
 
-# Dépendances propres à la 3DS
+# 3DS-only dependencies
 [target.'cfg(target_os = "horizon")'.dependencies]
 ctru-rs = { git = "https://github.com/rust3ds/ctru-rs" }
 ctru-sys = { git = "https://github.com/rust3ds/ctru-rs" }
@@ -32,7 +32,7 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 
-# Métadonnées lues par cargo-3ds (SMDH + RomFS)
+# Metadata read by cargo-3ds (SMDH + RomFS)
 [package.metadata.cargo-3ds]
 name = "Homebrew Menu"
 description = "Nintendo 3DS Homebrew Launcher"

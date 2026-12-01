@@ -1,10 +1,10 @@
-# Dependabot ne suit pas les dépendances git (ctru-rs) : ce job fait un
-# `cargo update` hebdomadaire, vérifie que ça compile et ouvre une PR.
+# Dependabot does not track git dependencies (ctru-rs): this job runs a weekly
+# `cargo update`, checks that it builds and opens a PR.
 name: cargo update
 
 on:
   schedule:
-    - cron: "0 6 * * 1"   # lundi 06:00 UTC
+    - cron: "0 6 * * 1"   # Monday 06:00 UTC
   workflow_dispatch:
 
 permissions:
@@ -18,12 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Paquets système
+      - name: System packages
         run: |
           apt-get update
           apt-get install -y --no-install-recommends clang libclang-dev make curl ca-certificates git
 
-      - name: Environnement devkitPro
+      - name: devkitPro environment
         run: |
           echo "DEVKITPRO=/opt/devkitpro" >> "$GITHUB_ENV"
           echo "DEVKITARM=/opt/devkitpro/devkitARM" >> "$GITHUB_ENV"
@@ -47,9 +47,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           rm update.log
 
-      # Les PR ouvertes avec GITHUB_TOKEN ne déclenchent pas la CI :
-      # on vérifie donc le build ici, avant d'ouvrir la PR.
-      - name: Build de vérification
+      # PRs opened with GITHUB_TOKEN do not trigger CI,
+      # so the build is checked here, before opening the PR.
+      - name: Verification build
         run: |
           cargo install --locked cargo-3ds
           make
@@ -60,7 +60,7 @@ jobs:
           commit-message: "deps: cargo update"
           title: "deps: cargo update"
           body: |
-            Mise à jour automatique de `Cargo.lock` (build 3DS vérifié).
+            Automatic `Cargo.lock` update (3DS build verified).
 
             ```
             ${{ steps.update.outputs.log }}
