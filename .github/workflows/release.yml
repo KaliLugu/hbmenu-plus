@@ -61,7 +61,7 @@ jobs:
       - name: Sample themes
         run: cd themes && zip -r ../themes.zip . -x README.md
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           # `boot.3dsx` is the name the auto-updater looks for.
           files: |
