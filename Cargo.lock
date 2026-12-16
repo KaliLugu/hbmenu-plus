@@ -120,7 +120,7 @@ dependencies = [
 [[package]]
 name = "ctru-rs"
 version = "0.7.1"
-source = "git+https://github.com/rust3ds/ctru-rs#9279f0808b66a7d13327123fd0f8c2a3838846f0"
+source = "git+https://github.com/rust3ds/ctru-rs#6c51d775419fe7e83e268263fdb47d042e111f02"
 dependencies = [
  "bitflags",
  "cfg-if",
@@ -135,7 +135,7 @@ dependencies = [
 [[package]]
 name = "ctru-sys"
 version = "0.5.0"
-source = "git+https://github.com/rust3ds/ctru-rs#9279f0808b66a7d13327123fd0f8c2a3838846f0"
+source = "git+https://github.com/rust3ds/ctru-rs#6c51d775419fe7e83e268263fdb47d042e111f02"
 dependencies = [
  "bindgen",
  "cc",
