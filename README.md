@@ -172,3 +172,13 @@ Original code and graphics: smea, fincs, GEMISIS, mtheall, WinterMute,
 Fluto, Arkhandar, dotjasp and the translators listed in the 3ds-hbmenu
 README. The original README allows reusing the code as long as its authors
 are credited.
+
+## Star History
+
+<a href="https://www.star-history.com/#kalilugu/hbmenu-plus&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=kalilugu/hbmenu-plus&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=kalilugu/hbmenu-plus&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=kalilugu/hbmenu-plus&type=date&legend=top-left" />
+ </picture>
+</a>
