@@ -19,6 +19,7 @@ path = "src/main.rs"
 quick-xml = "0.42"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 png = "0.18"
+sha2 = { version = "0.10", default-features = false }
 
 # 3DS-only dependencies
 [target.'cfg(target_os = "horizon")'.dependencies]

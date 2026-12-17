@@ -14,12 +14,14 @@ pub fn decode_png(bytes: &[u8]) -> Option<Rgba> {
     let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
     dec.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = dec.read_info().ok()?;
+    // Before allocating: the header of a damaged file can announce any size.
+    let (w, h) = reader.info().size();
+    if w == 0 || h == 0 || w > MAX_TEX as u32 || h > MAX_TEX as u32 {
+        return None;
+    }
     let mut buf = vec![0u8; reader.output_buffer_size()?];
     let info = reader.next_frame(&mut buf).ok()?;
     let (w, h) = (info.width as usize, info.height as usize);
-    if w == 0 || h == 0 || w > MAX_TEX || h > MAX_TEX {
-        return None;
-    }
     let mut px = Vec::with_capacity(w * h);
     for y in 0..h {
         let row = &buf[y * info.line_size..];

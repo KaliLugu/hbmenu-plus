@@ -16,6 +16,7 @@
 
 use super::libconfig::{self, Value};
 use super::path;
+use super::store;
 
 /// Couleur au format GPU (`0xAABBGGRR`, comme les constantes de l'original).
 pub type Abgr = u32;
@@ -115,6 +116,8 @@ pub struct Theme {
     pub logo: Option<String>,
     pub title: Option<String>,
     pub hide_logo: bool,
+    /// Version, for a theme installed from the store.
+    pub store_version: Option<u32>,
 }
 
 impl Theme {
@@ -203,7 +206,28 @@ pub fn parse(src: &str, dir: &str) -> Result<Theme, String> {
     Ok(theme)
 }
 
-/// Liste les thèmes installés (sous-dossiers contenant `theme.cfg`), triés par nom.
+/// Loads the theme in folder `dir`.
+pub fn load(dir: &str) -> Option<Theme> {
+    let src = std::fs::read(path::join(dir, "theme.cfg")).ok()?;
+    let mut t = parse(&String::from_utf8_lossy(&src), dir).ok()?;
+    t.store_version = store::installed_version(dir);
+    Some(t)
+}
+
+/// Adds or replaces an installed theme, keeping the order of `scan` after the
+/// built-in theme (always first).
+pub fn upsert(themes: &mut Vec<Theme>, t: Theme) {
+    themes.retain(|o| o.id.is_empty() || !o.id.eq_ignore_ascii_case(&t.id));
+    let at = themes
+        .iter()
+        .skip(1)
+        .position(|o| path::strcasecmp(&o.name, &t.name).is_gt())
+        .map_or(themes.len(), |i| i + 1);
+    themes.insert(at, t);
+}
+
+/// Lists the installed themes (folders containing a `theme.cfg`), sorted by
+/// name. Folders starting with `.` are leftovers of an interrupted install.
 pub fn scan(dir: &str) -> Vec<Theme> {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -211,11 +235,9 @@ pub fn scan(dir: &str) -> Vec<Theme> {
     let mut out: Vec<Theme> = rd
         .flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter_map(|e| {
-            let d = path::join(dir, &e.file_name().to_string_lossy());
-            let src = std::fs::read(path::join(&d, "theme.cfg")).ok()?;
-            parse(&String::from_utf8_lossy(&src), &d).ok()
-        })
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| !name.starts_with('.'))
+        .filter_map(|name| load(&path::join(dir, &name)))
         .collect();
     out.sort_by(|a, b| path::strcasecmp(&a.name, &b.name));
     out
@@ -258,6 +280,20 @@ mod tests {
         assert!(!t.hide_logo);
         assert!(parse("theme = { colors = { text = \"bleu\"; }; };", "x").is_err());
         assert!(parse("autre = 1;", "x").is_err());
+    }
+
+    #[test]
+    fn upsert_keeps_order() {
+        let t = |id: &str, name: &str| Theme {
+            id: id.into(),
+            name: name.into(),
+            ..Default::default()
+        };
+        let mut list = vec![Theme::builtin("Z"), t("a", "A"), t("c", "C")];
+        upsert(&mut list, t("b", "b"));
+        upsert(&mut list, t("a", "D"));
+        let names: Vec<_> = list.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["Z", "b", "C", "D"]);
     }
 
     #[test]

@@ -207,17 +207,30 @@ impl Sprite {
     pub fn from_png(bytes: &[u8]) -> Option<Sprite> {
         let img = image::decode_png(bytes)?;
         let (tw, th) = (image::tex_size(img.width), image::tex_size(img.height));
+        let tiles = image::tile_rgba8(&img, tw, th);
+        Sprite::from_tiles((img.width, img.height), (tw, th), &tiles)
+    }
+
+    /// Uploads pixels already in texture order (`image::tile_rgba8`).
+    pub fn from_tiles(
+        (w, h): (usize, usize),
+        (tw, th): (usize, usize),
+        tiles: &[u32],
+    ) -> Option<Sprite> {
         let mut tex = Tex::new(tw as u16, th as u16, GPU_RGBA8)?;
-        tex.data_u32()
-            .copy_from_slice(&image::tile_rgba8(&img, tw, th));
+        let data = tex.data_u32();
+        if data.len() != tiles.len() {
+            return None;
+        }
+        data.copy_from_slice(tiles);
         tex.set_linear_filter();
         tex.flush();
         Some(Sprite {
             tex,
-            width: img.width as f32,
-            height: img.height as f32,
-            u1: img.width as f32 / tw as f32,
-            v0: 1.0 - img.height as f32 / th as f32,
+            width: w as f32,
+            height: h as f32,
+            u1: w as f32 / tw as f32,
+            v0: 1.0 - h as f32 / th as f32,
         })
     }
 
