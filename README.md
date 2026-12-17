@@ -19,10 +19,21 @@ Same behavior, same graphics, same translations.
 
 ## Settings and themes (hbc-rs additions)
 
-The wrench in the bottom-right corner opens the settings: theme selection
-(instant preview) and toggles for the wave, bubbles, logo animation, clock,
-and automatic updates. B saves to `sdmc:/config/3ds-hbmenu/settings.cfg`.
-START keeps its original behavior.
+The wrench in the bottom-right corner opens the settings: the themes section,
+and toggles for the wave, bubbles, logo animation, clock, and automatic
+updates. B saves to `sdmc:/config/3ds-hbmenu/settings.cfg`. START keeps its
+original behavior.
+
+The themes section has two screens, both with thumbnails:
+
+- **Change theme**: the installed themes. A uses one, X deletes it.
+- **Download themes**: the [hbmenu-theme-db](https://github.com/KaliLugu/hbmenu-theme-db)
+  store. A adds a theme to the download queue, cancels it, or uses it once
+  installed. Downloads run in the background, even after leaving the settings;
+  launching an app cancels them.
+
+A theme installed from the store contains a `store.cfg` file with its version.
+A folder without it is yours: the store never overwrites it.
 
 Themes are installed in `sdmc:/config/3ds-hbmenu/themes/<folder>/`:
 a `theme.cfg` with the colors, PNG background images, the logo or a text
@@ -39,12 +50,12 @@ title, and the effects. The full format is described in
 | `retro`   | Rétro GB     | pixel PNG logo, 4-color palette, effects disabled   |
 | `ocean`   | Océan        | PNG logo, light rays, wave and bubbles              |
 
-### Installing a theme
+### Installing a theme by hand
 
 1. Run hbc-rs once (it creates `sdmc:/config/3ds-hbmenu/themes/`).
 2. Copy one or more folders from `themes/` into that folder on the SD card
    (for example `sdmc:/config/3ds-hbmenu/themes/nuit/theme.cfg`).
-3. Tap the wrench, pick the theme with ◀ ▶, then press B to save.
+3. Tap the wrench, then Themes → Change theme.
 
 To make your own theme, start from an example: only `theme.cfg` is
 required, and any missing key keeps its original value.
@@ -93,6 +104,7 @@ src/
 │   ├── args.rs        argv buffer passed to the homebrew
 │   ├── netproto.rs    3dslink protocol (chunked zlib)
 │   ├── theme.rs, settings.rs, image.rs   themes, settings, PNG → 3DS texture
+│   ├── store.rs, grid.rs, thumb.rs   theme store (index, queue, install), grid, thumbnails
 │   ├── update.rs, json.rs   latest GitHub release, version comparison
 │   ├── lang.rs, lang_table.rs (generated), cfmt.rs (printf formatting)
 │   └── path.rs
@@ -102,7 +114,9 @@ src/
     ├── net.rs            netloader / netsender
     ├── titles.rs, sys.rs, input.rs, worker.rs
     ├── theme.rs          active theme (textures loaded from the SD card)
-    ├── update.rs         automatic update (httpc, download, replacement)
+    ├── http.rs           HTTP(S) client (httpc)
+    ├── store.rs          theme store threads (downloads, catalog and thumbnails)
+    ├── update.rs         automatic update (download, replacement)
     └── ui/               states: menu, background, settings, error, reboot, title selector, network
 build.rs        shaders (picasso), atlas (tex3ds) → romfs/gfx/images.t3x, version
 gfx/default/    theme images (images.t3s)

@@ -4,6 +4,7 @@ pub mod background;
 pub mod menu;
 pub mod screens;
 pub mod settings;
+pub mod themes;
 pub mod titleselect;
 
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use std::sync::Arc;
 use super::gfx::{img, DrawMode, Gfx};
 use super::input::Input;
 use super::launch;
+use super::store::Store;
 use super::theme::ActiveTheme;
 use super::worker::{Ctx, Worker};
 use super::{Shared, SETTINGS_PATH};
@@ -18,7 +20,7 @@ use crate::logic::lang::{self, StrId};
 use crate::logic::settings::Settings;
 use crate::logic::theme::Theme;
 
-const STACK_DEPTH: usize = 4;
+const STACK_DEPTH: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UiState {
@@ -30,6 +32,9 @@ pub enum UiState {
     NetLoader,
     NetSender,
     Settings,
+    Themes,
+    ThemePicker,
+    ThemeStore,
 }
 
 /// Pile d'états de l'interface.
@@ -90,6 +95,8 @@ pub struct App {
     pub settings_view: settings::SettingsView,
     pub themes: Vec<Theme>,
     pub theme: ActiveTheme,
+    pub themes_view: themes::ThemesView,
+    pub store: Store,
     /// Message de la mise à jour automatique, sur l'écran du haut.
     pub update_notice: Option<String>,
     /// En dernier : les textures des autres champs sont libérées avant citro3d.
@@ -127,6 +134,8 @@ impl App {
             settings_view: settings::SettingsView::default(),
             themes,
             theme,
+            themes_view: themes::ThemesView::default(),
+            store: Store::default(),
             update_notice: None,
         };
         app.apply_theme(theme_idx);
@@ -155,6 +164,7 @@ impl App {
         while let Some(effect) = self.worker.try_recv() {
             effect(self);
         }
+        self.store_pump();
         self.bg.update(&self.input, self.gfx.frames);
 
         if !self.ui.busy {
@@ -166,6 +176,9 @@ impl App {
                 UiState::NetLoader => self.netloader_update(),
                 UiState::NetSender => self.netsender_update(),
                 UiState::Settings => self.settings_update(),
+                UiState::Themes => self.themes_update(),
+                UiState::ThemePicker => self.picker_update(),
+                UiState::ThemeStore => self.store_update(),
                 UiState::Null => {}
             }
         }
@@ -196,7 +209,9 @@ impl App {
         self.bg.draw_top(&mut self.gfx, iod, &self.theme);
         match self.ui.current() {
             UiState::Menu => self.menu_draw_top(),
-            UiState::Settings => self.settings_draw_top(),
+            UiState::Settings | UiState::Themes => self.settings_draw_top(),
+            UiState::ThemePicker => self.picker_draw_top(),
+            UiState::ThemeStore => self.store_draw_top(),
             _ => {}
         }
         if self.ui.current() == UiState::Menu {
@@ -231,6 +246,9 @@ impl App {
             UiState::NetLoader => self.netloader_draw_bottom(),
             UiState::NetSender => self.netsender_draw_bottom(),
             UiState::Settings => self.settings_draw_bottom(),
+            UiState::Themes => self.themes_draw_bottom(),
+            UiState::ThemePicker => self.picker_draw_bottom(),
+            UiState::ThemeStore => self.store_draw_bottom(),
             UiState::Null => {}
         }
 

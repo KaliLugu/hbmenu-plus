@@ -1,9 +1,11 @@
 //! Partie 3DS : services système, rendu, interface et lancement.
 
 pub mod gfx;
+pub mod http;
 pub mod input;
 pub mod launch;
 pub mod net;
+pub mod store;
 pub mod sys;
 pub mod text;
 pub mod theme;
@@ -36,7 +38,7 @@ pub struct Shared {
     pub assocs: RwLock<Arc<Vec<MenuEntry>>>,
     pub netloader: NetState,
     pub netsender: NetState,
-    /// Tenu pendant le remplacement du `.3dsx` par la mise à jour.
+    /// Held while the update replaces the `.3dsx` or a theme is written.
     pub install_lock: Mutex<()>,
 }
 
@@ -102,7 +104,8 @@ pub fn run() {
     shared.netloader.cancel();
     shared.netsender.cancel();
     app.worker.shutdown();
-    // Ne pas quitter au milieu du remplacement du `.3dsx`.
+    app.store.shutdown();
+    // Do not quit while the `.3dsx` or a theme is being written.
     let _install = shared.install_lock.lock();
     shared.loader.deinit();
     drop(app);

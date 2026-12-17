@@ -1,4 +1,4 @@
-//! Menu de paramètres (bouton clé à molette) : thème et effets.
+//! Settings menu (wrench button): themes section, effects and updates.
 
 use super::{App, UiState};
 use crate::logic::lang::{self, Ext};
@@ -20,6 +20,12 @@ pub struct SettingsView {
     pub theme_idx: usize,
 }
 
+/// Row of a settings list under the stylus.
+pub fn row_at(x: f32, y: f32, rows: usize) -> Option<usize> {
+    let row = ((y - ROW_Y) / ROW_H).floor();
+    ((8.0..312.0).contains(&x) && row >= 0.0 && (row as usize) < rows).then_some(row as usize)
+}
+
 /// Thème intégré + thèmes installés, et index de celui choisi.
 pub fn load_themes(lang: usize, settings: &Settings) -> (Vec<Theme>, usize) {
     let mut themes = vec![Theme::builtin(lang::ext(lang, Ext::DefaultTheme))];
@@ -32,7 +38,7 @@ pub fn load_themes(lang: usize, settings: &Settings) -> (Vec<Theme>, usize) {
 }
 
 impl App {
-    fn ext(&self, id: Ext) -> &'static str {
+    pub fn ext(&self, id: Ext) -> &'static str {
         lang::ext(self.lang, id)
     }
 
@@ -55,13 +61,11 @@ impl App {
         self.ui.enter_state(UiState::Settings);
     }
 
-    fn settings_change(&mut self, dir: i32) {
+    fn settings_change(&mut self) {
         let s = &mut self.settings;
         match self.settings_view.sel {
             0 => {
-                let n = self.themes.len() as i32;
-                let idx = (self.settings_view.theme_idx as i32 + dir).rem_euclid(n.max(1));
-                self.apply_theme(idx as usize);
+                self.themes_open();
                 return;
             }
             1 => s.wave = !s.wave,
@@ -95,20 +99,19 @@ impl App {
         }
         if down & keys::TOUCH != 0 {
             let (x, y) = (inp.touch.0 as f32, inp.touch.1 as f32);
-            let row = ((y - ROW_Y) / ROW_H).floor();
-            if (8.0..312.0).contains(&x) && row >= 0.0 && (row as usize) < ROWS {
-                if v.sel == row as usize {
-                    self.settings_change(1);
+            if let Some(row) = row_at(x, y, ROWS) {
+                if v.sel == row {
+                    self.settings_change();
                 } else {
-                    v.sel = row as usize;
+                    v.sel = row;
                 }
             }
             return;
         }
-        if down & keys::LEFT != 0 {
-            self.settings_change(-1);
-        } else if down & (keys::RIGHT | keys::A) != 0 {
-            self.settings_change(1);
+        // The first row opens a section: ◀ does nothing there.
+        let toggle = v.sel != 0 && down & keys::LEFT != 0;
+        if toggle || down & (keys::RIGHT | keys::A) != 0 {
+            self.settings_change();
         }
     }
 
@@ -144,8 +147,8 @@ impl App {
         let fx = self.theme.theme.effects;
         let rows: [(&str, String); ROWS] = [
             (
-                self.ext(Ext::Theme),
-                format!("◀ {} ▶", self.theme.theme.name),
+                self.ext(Ext::Themes),
+                format!("{}  \u{25B6}", self.theme.theme.name),
             ),
             (
                 self.ext(Ext::Wave),
@@ -174,6 +177,11 @@ impl App {
             self.settings_view.sel,
         );
 
+        self.draw_rows(title, &rows, sel, help);
+    }
+
+    /// Titled list of `label  value` rows on the bottom screen.
+    pub fn draw_rows(&mut self, title: &str, rows: &[(&str, String)], sel: usize, help: &str) {
         let g = &mut self.gfx;
         g.set_mode(DrawMode::Drawing);
         g.set_z(0.4);

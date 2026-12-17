@@ -38,11 +38,34 @@ pub enum Ext {
     UpdateDownloading,
     UpdateInstalled,
     UpdateFailed,
+    Themes,
+    ChangeTheme,
+    DownloadThemes,
+    HubHelp,
+    PickerHelp,
+    /// `%s`: theme name.
+    DeleteConfirm,
+    InUse,
+    StoreLoading,
+    StoreEmpty,
+    StoreError,
+    RetryHelp,
+    GetHelp,
+    UpdateHelp,
+    CancelHelp,
+    UseHelp,
+    Installed,
+    UpdateAvailable,
+    Waiting,
+    Failed,
+    /// `%s`: theme name.
+    Downloading,
 }
 
 pub fn ext(lang: usize, id: Ext) -> &'static str {
     const LANG_FR: usize = 2;
     let fr = lang == LANG_FR;
+    let pick = |french: &'static str, english: &'static str| if fr { french } else { english };
     match id {
         Ext::Settings => {
             if fr {
@@ -156,6 +179,53 @@ pub fn ext(lang: usize, id: Ext) -> &'static str {
                 "Update %s failed"
             }
         }
+        Ext::Themes => pick("Thèmes", "Themes"),
+        Ext::ChangeTheme => pick("Changer de thème", "Change theme"),
+        Ext::DownloadThemes => pick("Télécharger des thèmes", "Download themes"),
+        Ext::HubHelp => pick(
+            "\u{E000} Ouvrir   \u{E001} Retour",
+            "\u{E000} Open   \u{E001} Back",
+        ),
+        Ext::PickerHelp => pick(
+            "\u{E000} Utiliser   \u{E002} Supprimer   \u{E001} Retour",
+            "\u{E000} Use   \u{E002} Delete   \u{E001} Back",
+        ),
+        Ext::DeleteConfirm => pick(
+            "Supprimer « %s » ?   \u{E000} Oui   \u{E001} Non",
+            "Delete \"%s\"?   \u{E000} Yes   \u{E001} No",
+        ),
+        Ext::InUse => pick("Utilisé", "In use"),
+        Ext::StoreLoading => pick("Chargement du catalogue…", "Loading the catalog…"),
+        Ext::StoreEmpty => pick("Aucun thème disponible", "No theme available"),
+        Ext::StoreError => pick(
+            "Catalogue inaccessible : vérifie le Wi-Fi",
+            "Can't reach the catalog: check the Wi-Fi",
+        ),
+        Ext::RetryHelp => pick(
+            "\u{E000} Réessayer   \u{E001} Retour",
+            "\u{E000} Try again   \u{E001} Back",
+        ),
+        Ext::GetHelp => pick(
+            "\u{E000} Télécharger   \u{E001} Retour",
+            "\u{E000} Download   \u{E001} Back",
+        ),
+        Ext::UpdateHelp => pick(
+            "\u{E000} Mettre à jour   \u{E001} Retour",
+            "\u{E000} Update   \u{E001} Back",
+        ),
+        Ext::CancelHelp => pick(
+            "\u{E000} Annuler le téléchargement   \u{E001} Retour",
+            "\u{E000} Cancel the download   \u{E001} Back",
+        ),
+        Ext::UseHelp => pick(
+            "\u{E000} Utiliser   \u{E001} Retour",
+            "\u{E000} Use   \u{E001} Back",
+        ),
+        Ext::Installed => pick("Installé", "Installed"),
+        Ext::UpdateAvailable => pick("Mise à jour", "Update"),
+        Ext::Waiting => pick("En attente", "Waiting"),
+        Ext::Failed => pick("Échec", "Failed"),
+        Ext::Downloading => pick("Téléchargement : %s", "Downloading: %s"),
     }
 }
 
