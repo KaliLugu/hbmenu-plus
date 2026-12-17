@@ -78,10 +78,18 @@ verified (the console's store doesn't know GitHub's current authorities).
 
 ## Publishing a release
 
-1. Bump `version` in `Cargo.toml` and commit.
-2. `git tag v0.2.0 && git push origin v0.2.0` (the tag must match the
-   `Cargo.toml` version, in the form `vX.Y.Z`).
-3. The `release.yml` workflow builds and publishes the release with:
+Releases are driven by [release-please](https://github.com/googleapis/release-please)
+from [Conventional Commits](https://www.conventionalcommits.org/) on `master`:
+`fix:` → patch, `feat:` → minor, `feat!:` / `BREAKING CHANGE:` → major
+(`deps:` → patch, listed under "Dependencies"; `ci:`, `docs:`, `chore:`…
+are hidden from the changelog and trigger no release on their own;
+unprefixed commits are ignored).
+
+1. Every push to `master` updates a `chore(master): release X.Y.Z` PR
+   (version in `Cargo.toml`/`Cargo.lock` + `CHANGELOG.md`).
+2. Merge that PR when you want to ship: the `vX.Y.Z` tag and the GitHub
+   release are created.
+3. `release.yml` then builds and attaches:
 
 | File          | Purpose                                                             |
 |---------------|---------------------------------------------------------------------|
@@ -90,6 +98,10 @@ verified (the console's store doesn't know GitHub's current authorities).
 | `hbc-rs.elf`  | symbols, to decode a crash address (`arm-none-eabi-addr2line`)      |
 
 A pre-release ("pre-release" checkbox) is not offered to users.
+
+Fallback without release-please: bump `version` in `Cargo.toml`, commit,
+then `git tag vX.Y.Z && git push origin vX.Y.Z` also triggers `release.yml`
+(then update `.release-please-manifest.json` too).
 
 ## Structure
 
