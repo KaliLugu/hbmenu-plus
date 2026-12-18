@@ -5,6 +5,7 @@ pub mod http;
 pub mod input;
 pub mod launch;
 pub mod net;
+pub mod soc;
 pub mod store;
 pub mod sys;
 pub mod text;

@@ -124,9 +124,10 @@ src/
     ├── gfx.rs, text.rs   citro3d, image atlas, system font
     ├── launch.rs         Rosalina / *hax 2.x loaders
     ├── net.rs            netloader / netsender
+    ├── soc.rs            shared `soc:U` session (curl + netloader)
     ├── titles.rs, sys.rs, input.rs, worker.rs
     ├── theme.rs          active theme (textures loaded from the SD card)
-    ├── http.rs           HTTP(S) client (httpc)
+    ├── http.rs           HTTPS client (libcurl + mbedTLS)
     ├── store.rs          theme store threads (downloads, catalog and thumbnails)
     ├── update.rs         automatic update (download, replacement)
     └── ui/               states: menu, background, settings, error, reboot, title selector, network
@@ -144,7 +145,7 @@ state without a lock.
 
 ## Requirements
 
-- devkitPro with `3ds-dev` (devkitARM, libctru, citro3d, picasso, tex3ds)
+- devkitPro with `3ds-dev` (devkitARM, libctru, citro3d, picasso, tex3ds) and `3ds-curl` (libcurl + mbedTLS, `dkp-pacman -S 3ds-curl`)
 - Rust nightly (pinned by `rust-toolchain.toml`) and `cargo install cargo-3ds`
 - clang (bindgen)
 

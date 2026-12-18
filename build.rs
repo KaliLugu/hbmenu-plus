@@ -85,6 +85,10 @@ fn main() {
     }
 
     let dkp = env::var("DEVKITPRO").expect("DEVKITPRO is not set");
+    // libcurl + mbedTLS + zlib for `platform::http` (`dkp-pacman -S 3ds-curl`).
+    let portlibs = PathBuf::from(&dkp).join("portlibs/3ds/lib");
+    println!("cargo:rustc-link-search=native={}", portlibs.display());
+
     let tools = PathBuf::from(dkp).join("tools/bin");
 
     run(Command::new(tools.join("picasso"))

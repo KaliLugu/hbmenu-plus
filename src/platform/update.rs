@@ -1,4 +1,4 @@
-//! Mise à jour automatique depuis les releases GitHub (service `httpc`).
+//! Mise à jour automatique depuis les releases GitHub (client `http`, libcurl).
 //!
 //! Au démarrage, un thread interroge `releases/latest`. S'il n'y a pas de
 //! release, pas de réseau, ou rien de plus récent, il ne fait rien et
@@ -11,7 +11,7 @@ use std::sync::mpsc::Sender;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::http::{get, Http, HttpError};
+use super::http::{Http, HttpError};
 use super::worker::Effect;
 use super::Shared;
 use crate::logic::lang::{self, Ext};
@@ -25,7 +25,7 @@ const RETRY_DELAY: Duration = Duration::from_secs(5);
 pub fn spawn(shared: Arc<Shared>, effects: Sender<Effect>) {
     let _ = std::thread::Builder::new()
         .name("update".into())
-        .stack_size(64 * 1024)
+        .stack_size(256 * 1024)
         .spawn(move || run(&shared, &effects));
 }
 
@@ -48,6 +48,8 @@ fn notify(effects: &Sender<Effect>, notice: Notice, tag: &str) {
 }
 
 fn run(shared: &Shared, effects: &Sender<Effect>) {
+    // TLS runs on the application core: keep the UI responsive.
+    super::store::low_priority();
     let current = env!("HBMENU_VERSION");
     // Build de développement (`v1.2.3-4-gabc`) : on ne l'écrase jamais.
     if update::parse_version(current).is_none() {
@@ -56,14 +58,14 @@ fn run(shared: &Shared, effects: &Sender<Effect>) {
     let Some(target) = target_path() else {
         return;
     };
-    let Some(_http) = Http::init() else {
+    let Some(mut http) = Http::init() else {
         return;
     };
 
     let api = update::latest_release_url(REPO);
     let mut body = None;
     for attempt in 0..ATTEMPTS {
-        match get(&api, "application/vnd.github+json", 1024 * 1024) {
+        match http.get(&api, "application/vnd.github+json", 1024 * 1024) {
             Ok(b) => {
                 body = Some(b);
                 break;
@@ -82,7 +84,7 @@ fn run(shared: &Shared, effects: &Sender<Effect>) {
     };
 
     notify(effects, Notice::Downloading, &release.tag);
-    let notice = match install(shared, &release, &target) {
+    let notice = match install(&mut http, shared, &release, &target) {
         Ok(()) => Notice::Installed,
         Err(()) => Notice::Failed,
     };
@@ -107,8 +109,9 @@ fn target_path() -> Option<String> {
     (ok && std::fs::metadata(&path).is_ok_and(|m| m.is_file())).then_some(path)
 }
 
-fn install(shared: &Shared, release: &Release, target: &str) -> Result<(), ()> {
-    let bytes = get(&release.url, "application/octet-stream", MAX_SIZE).map_err(|_| ())?;
+fn install(http: &mut Http, shared: &Shared, release: &Release, target: &str) -> Result<(), ()> {
+    let bytes = http.get(&release.url, "application/octet-stream", MAX_SIZE);
+    let bytes = bytes.map_err(|_| ())?;
     if !update::valid_3dsx(&bytes, release.size) {
         return Err(());
     }
