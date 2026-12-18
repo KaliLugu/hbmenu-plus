@@ -8,9 +8,8 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use ctru::services::soc::Soc;
-
 use super::launch;
+use super::soc::Soc;
 use super::ui::UiState;
 use super::worker::Ctx;
 use crate::logic::args::ArgData;
@@ -20,7 +19,6 @@ use crate::logic::menu::{EntryType, MenuEntry};
 use crate::logic::netproto::{self, NetError, NetResult, PING, PONG, PORT};
 use crate::logic::path;
 
-const SOC_BUFFER_SIZE: usize = 0x10_0000;
 const FRAME: Duration = Duration::from_micros(16_667);
 
 /// État partagé entre le worker et l'interface.
@@ -92,7 +90,7 @@ pub fn netloader_task(ctx: &Ctx) {
     let lang = ctx.shared.lang;
     sh.reset();
 
-    let Ok(soc) = Soc::init_with_buffer_size(SOC_BUFFER_SIZE) else {
+    let Some(soc) = Soc::acquire() else {
         ctx.post(move |app| {
             app.error_screen(
                 lang::get(lang, StrId::NetLoader).to_string(),
@@ -220,7 +218,7 @@ pub fn netsender_task(ctx: &Ctx, me: MenuEntry) {
     let lang = ctx.shared.lang;
     sh.reset();
 
-    let Ok(soc) = Soc::init_with_buffer_size(SOC_BUFFER_SIZE) else {
+    let Some(soc) = Soc::acquire() else {
         ctx.post(move |app| {
             app.error_screen(
                 lang::get(lang, StrId::NetSender).to_string(),

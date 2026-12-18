@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use ctru_sys as sys;
 
-use super::http::{self, Http, HttpError};
+use super::http::{Http, HttpError};
 use super::worker::Effect;
 use super::{Shared, THEMES_DIR};
 use crate::logic::image::{self, Rgba};
@@ -76,7 +76,7 @@ pub struct Store {
     quit: Arc<AtomicBool>,
 }
 
-fn low_priority() {
+pub(super) fn low_priority() {
     unsafe {
         let _ = sys::svcSetThreadPriority(sys::CUR_THREAD_HANDLE, PRIORITY);
     }
@@ -183,8 +183,8 @@ fn download_loop(
             return;
         }
         http = http.or_else(Http::init);
-        let result = match http {
-            Some(_) => download(shared, effects, quit, &job),
+        let result = match &mut http {
+            Some(h) => download(h, shared, effects, quit, &job),
             None => Err(Failure::Error),
         };
         let _ = effects.send(Box::new(move |app| {
@@ -199,6 +199,7 @@ fn download_loop(
 }
 
 fn download(
+    http: &mut Http,
     shared: &Shared,
     effects: &Sender<Effect>,
     quit: &AtomicBool,
@@ -213,13 +214,12 @@ fn download(
     if stopped() {
         return Err(Failure::Cancelled);
     }
-    let zip =
-        http::get_with(&t.zip_url(), "*/*", store::MAX_ZIP, &mut progress).map_err(
-            |e| match e {
-                HttpError::Cancelled => Failure::Cancelled,
-                _ => Failure::Error,
-            },
-        )?;
+    let zip = http
+        .get_with(&t.zip_url(), "*/*", store::MAX_ZIP, &mut progress)
+        .map_err(|e| match e {
+            HttpError::Cancelled => Failure::Cancelled,
+            _ => Failure::Error,
+        })?;
     let files = store::open_zip(t, &zip).ok_or(Failure::Error)?;
 
     let _guard = shared.install_lock.lock();
@@ -238,8 +238,9 @@ fn browse_loop(effects: &Sender<Effect>, quit: &AtomicBool, jobs: Receiver<Brows
         }
         let mut get = |url: &str, max: usize| {
             http = http.take().or_else(Http::init);
-            http.as_ref()?;
-            http::get_with(url, "*/*", max, &mut |_| !quit.load(SeqCst)).ok()
+            let h = http.as_mut()?;
+            let body = h.get_with(url, "*/*", max, &mut |_| !quit.load(SeqCst));
+            body.ok()
         };
         let effect: Effect = match job {
             Browse::Catalog => {
