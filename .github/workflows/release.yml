@@ -2,11 +2,18 @@ name: Release
 
 # Builds and attaches `boot.3dsx` (installed by the launcher's auto-updater)
 # to the release of a `vX.Y.Z` tag matching `version` in Cargo.toml.
-# Normally called by release-please.yml; a manually pushed tag also works.
+# Normally called by release-please.yml; a manually pushed tag also works, and
+# it can be run by hand (Actions > Release > Run workflow) to rebuild a tag.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   workflow_call:
+    inputs:
+      tag:
+        description: Tag to build and publish (vX.Y.Z)
+        required: true
+        type: string
+  workflow_dispatch:
     inputs:
       tag:
         description: Tag to build and publish (vX.Y.Z)
@@ -56,8 +63,10 @@ jobs:
           echo "/opt/devkitpro/devkitARM/bin" >> "$GITHUB_PATH"
           echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
 
-      - name: Portlibs (libcurl + mbedTLS for the HTTP client)
-        run: dkp-pacman -Sy --noconfirm --needed 3ds-curl
+      # libcurl + mbedTLS + zlib come with the image (3ds-portlibs group)
+      - name: Portlibs present
+        working-directory: /opt/devkitpro/portlibs/3ds/lib
+        run: ls libcurl.a libmbedtls.a libmbedx509.a libmbedcrypto.a libz.a
 
       - name: Rust (toolchain from rust-toolchain.toml)
         run: |

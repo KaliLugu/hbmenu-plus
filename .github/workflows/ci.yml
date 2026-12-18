@@ -49,8 +49,10 @@ jobs:
           echo "/opt/devkitpro/devkitARM/bin" >> "$GITHUB_PATH"
           echo "/opt/devkitpro/tools/bin" >> "$GITHUB_PATH"
 
-      - name: Portlibs (libcurl + mbedTLS for the HTTP client)
-        run: dkp-pacman -Sy --noconfirm --needed 3ds-curl
+      # libcurl + mbedTLS + zlib come with the image (3ds-portlibs group)
+      - name: Portlibs present
+        working-directory: /opt/devkitpro/portlibs/3ds/lib
+        run: ls libcurl.a libmbedtls.a libmbedx509.a libmbedcrypto.a libz.a
 
       - name: Rust (toolchain from rust-toolchain.toml)
         run: |

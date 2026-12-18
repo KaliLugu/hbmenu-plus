@@ -145,7 +145,7 @@ state without a lock.
 
 ## Requirements
 
-- devkitPro with `3ds-dev` (devkitARM, libctru, citro3d, picasso, tex3ds) and `3ds-curl` (libcurl + mbedTLS, `dkp-pacman -S 3ds-curl`)
+- devkitPro with `3ds-dev` (devkitARM, libctru, citro3d, picasso, tex3ds) and `3ds-curl` (libcurl + mbedTLS, part of `3ds-portlibs`)
 - Rust nightly (pinned by `rust-toolchain.toml`) and `cargo install cargo-3ds`
 - clang (bindgen)
 
