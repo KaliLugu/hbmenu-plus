@@ -5,8 +5,9 @@ use crate::logic::lang::{self, Ext};
 use crate::logic::settings::Settings;
 use crate::logic::theme::{self, Theme};
 use crate::platform::gfx::DrawMode;
+use crate::platform::store::low_priority;
 use crate::platform::sys::keys;
-use crate::platform::theme::ActiveTheme;
+use crate::platform::theme::{decode, ActiveTheme, Decoded};
 use crate::platform::{SETTINGS_PATH, THEMES_DIR};
 
 const ROWS: usize = 6;
@@ -18,6 +19,17 @@ pub struct SettingsView {
     sel: usize,
     /// Index dans `App::themes` du thème affiché.
     pub theme_idx: usize,
+}
+
+/// Changement de thème en cours.
+#[derive(Default)]
+pub struct ThemeSwitch {
+    /// Numéro du dernier choix : les décodages plus anciens sont ignorés.
+    gen: u32,
+    /// Images décodées dont les textures restent à créer.
+    upload: Option<Decoded>,
+    /// Essais restants pour créer ces textures.
+    tries: u8,
 }
 
 /// Row of a settings list under the stylus.
@@ -42,9 +54,9 @@ impl App {
         lang::ext(self.lang, id)
     }
 
-    /// Active le thème `idx` (aperçu immédiat). Ses images sont chargées au
-    /// début de la trame suivante, une fois celles de l'ancien thème libérées :
-    /// les deux ne tiennent pas toujours ensemble en mémoire linéaire.
+    /// Choisit le thème `idx`. Ses images sont décodées sur un autre thread
+    /// (plusieurs PNG : l'interface gèlerait) ; l'ancien thème reste affiché
+    /// d'ici là, puis `theme_decoded` fait l'échange.
     pub fn apply_theme(&mut self, idx: usize) {
         let idx = idx.min(self.themes.len().saturating_sub(1));
         let Some(t) = self.themes.get(idx).cloned() else {
@@ -52,25 +64,56 @@ impl App {
         };
         self.settings_view.theme_idx = idx;
         self.settings.theme = t.id.clone();
+        let sw = &mut self.theme_switch;
+        sw.gen = sw.gen.wrapping_add(1);
+        sw.upload = None;
+        let gen = sw.gen;
+
+        let effects = self.worker.effect_sender();
+        let job = t.clone();
+        let spawned = std::thread::Builder::new()
+            .name("theme".into())
+            .stack_size(256 * 1024)
+            .spawn(move || {
+                low_priority();
+                let images = decode(&job);
+                let _ = effects.send(Box::new(move |app: &mut App| {
+                    app.theme_decoded(gen, job, images)
+                }));
+            });
+        if spawned.is_err() {
+            let images = decode(&t);
+            self.theme_decoded(gen, t, images);
+        }
+    }
+
+    /// Les images du thème choisi sont prêtes : il remplace l'ancien, dont
+    /// les textures sont libérées avant que `load_theme_images` crée les
+    /// nouvelles (les deux ne tiennent pas toujours ensemble en mémoire).
+    pub fn theme_decoded(&mut self, gen: u32, t: Theme, images: Decoded) {
+        // Un autre thème a été choisi entre-temps.
+        if gen != self.theme_switch.gen {
+            return;
+        }
         let new = ActiveTheme::new(t, &self.settings);
         self.gfx.pal = new.theme.palette;
         let old = std::mem::replace(&mut self.theme, new);
         old.release(&mut self.gfx);
-        self.theme_image_tries = 2;
+        self.theme_switch.upload = Some(images);
+        self.theme_switch.tries = 2;
     }
 
     /// Appelé juste après `begin_frame`, quand les textures libérées le sont
-    /// vraiment. Si une image ne passe pas, les miniatures sont libérées et
-    /// le chargement réessayé à la trame suivante.
+    /// vraiment. Si une texture ne passe pas, les miniatures sont libérées et
+    /// l'envoi réessayé à la trame suivante.
     pub fn load_theme_images(&mut self) {
-        if self.theme_image_tries == 0 {
+        let Some(images) = self.theme_switch.upload.take() else {
             return;
-        }
-        self.theme_image_tries -= 1;
-        if self.theme.load_images() {
-            self.theme_image_tries = 0;
-        } else {
+        };
+        self.theme_switch.tries = self.theme_switch.tries.saturating_sub(1);
+        if !self.theme.upload(&images) && self.theme_switch.tries > 0 {
             self.drop_thumbs();
+            self.theme_switch.upload = Some(images);
         }
     }
 

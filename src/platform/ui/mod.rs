@@ -13,7 +13,7 @@ use super::gfx::{img, DrawMode, Gfx};
 use super::input::Input;
 use super::launch;
 use super::store::Store;
-use super::theme::ActiveTheme;
+use super::theme::{decode, ActiveTheme};
 use super::worker::{Ctx, Worker};
 use super::{Shared, SETTINGS_PATH};
 use crate::logic::lang::{self, StrId};
@@ -95,8 +95,7 @@ pub struct App {
     pub settings_view: settings::SettingsView,
     pub themes: Vec<Theme>,
     pub theme: ActiveTheme,
-    /// Essais restants pour charger les images du thème actif.
-    pub theme_image_tries: u8,
+    pub theme_switch: settings::ThemeSwitch,
     pub themes_view: themes::ThemesView,
     pub store: Store,
     /// Message de la mise à jour automatique, sur l'écran du haut.
@@ -136,12 +135,16 @@ impl App {
             settings_view: settings::SettingsView::default(),
             themes,
             theme,
-            theme_image_tries: 0,
+            theme_switch: settings::ThemeSwitch::default(),
             themes_view: themes::ThemesView::default(),
             store: Store::default(),
             update_notice: None,
         };
-        app.apply_theme(theme_idx);
+        // Au démarrage, rien n'est encore affiché : pas besoin d'attendre un thread.
+        app.settings_view.theme_idx = theme_idx;
+        let t = app.themes[theme_idx].clone();
+        let images = decode(&t);
+        app.theme_decoded(0, t, images);
         app
     }
 

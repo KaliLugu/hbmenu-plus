@@ -9,7 +9,6 @@ use ctru_sys as sys;
 
 use super::sys::panic_break;
 use super::text::Font;
-use crate::logic::image;
 use crate::logic::menu::IconSource;
 use crate::logic::theme::Palette;
 
@@ -204,13 +203,6 @@ pub struct Sprite {
 }
 
 impl Sprite {
-    pub fn from_png(bytes: &[u8]) -> Option<Sprite> {
-        let img = image::decode_png(bytes)?;
-        let (tw, th) = (image::tex_size(img.width), image::tex_size(img.height));
-        let tiles = image::tile_rgba8(&img, tw, th);
-        Sprite::from_tiles((img.width, img.height), (tw, th), &tiles)
-    }
-
     /// Uploads pixels already in texture order (`image::tile_rgba8`).
     pub fn from_tiles(
         (w, h): (usize, usize),
@@ -232,10 +224,6 @@ impl Sprite {
             u1: w as f32 / tw as f32,
             v0: 1.0 - h as f32 / th as f32,
         })
-    }
-
-    pub fn load(path: &str) -> Option<Sprite> {
-        Sprite::from_png(&std::fs::read(path).ok()?)
     }
 
     pub fn into_tex(self) -> Tex {
