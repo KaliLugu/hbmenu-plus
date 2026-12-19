@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.2](https://github.com/KaliLugu/hbmenu-plus/compare/v1.2.1...v1.2.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **themes:** load theme images off the main thread and free old textures first ([4a77188](https://github.com/KaliLugu/hbmenu-plus/commit/4a771887458a5adb4fd74d952b19b71da49050f5))
+
+
+### Dependencies
+
+* bump sha2 from 0.10.9 to 0.11.3 ([#22](https://github.com/KaliLugu/hbmenu-plus/issues/22)) ([c536413](https://github.com/KaliLugu/hbmenu-plus/commit/c5364134c892575095633e8295f6c7c880ac3dde))
+
 ## [1.2.1](https://github.com/KaliLugu/hbmenu-plus/compare/v1.2.0...v1.2.1) (2026-12-18)
 
 
