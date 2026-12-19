@@ -42,7 +42,9 @@ impl App {
         lang::ext(self.lang, id)
     }
 
-    /// Charge et active le thème `idx` (aperçu immédiat).
+    /// Active le thème `idx` (aperçu immédiat). Ses images sont chargées au
+    /// début de la trame suivante, une fois celles de l'ancien thème libérées :
+    /// les deux ne tiennent pas toujours ensemble en mémoire linéaire.
     pub fn apply_theme(&mut self, idx: usize) {
         let idx = idx.min(self.themes.len().saturating_sub(1));
         let Some(t) = self.themes.get(idx).cloned() else {
@@ -50,10 +52,26 @@ impl App {
         };
         self.settings_view.theme_idx = idx;
         self.settings.theme = t.id.clone();
-        let new = ActiveTheme::load(t, &self.settings);
+        let new = ActiveTheme::new(t, &self.settings);
         self.gfx.pal = new.theme.palette;
         let old = std::mem::replace(&mut self.theme, new);
         old.release(&mut self.gfx);
+        self.theme_image_tries = 2;
+    }
+
+    /// Appelé juste après `begin_frame`, quand les textures libérées le sont
+    /// vraiment. Si une image ne passe pas, les miniatures sont libérées et
+    /// le chargement réessayé à la trame suivante.
+    pub fn load_theme_images(&mut self) {
+        if self.theme_image_tries == 0 {
+            return;
+        }
+        self.theme_image_tries -= 1;
+        if self.theme.load_images() {
+            self.theme_image_tries = 0;
+        } else {
+            self.drop_thumbs();
+        }
     }
 
     pub fn settings_open(&mut self) {

@@ -117,7 +117,7 @@ impl App {
         }
     }
 
-    fn drop_thumbs(&mut self) {
+    pub(super) fn drop_thumbs(&mut self) {
         for s in self.themes_view.thumbs.drain().filter_map(|(_, s)| s) {
             self.gfx.defer_drop(s.into_tex());
         }

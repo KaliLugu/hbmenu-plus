@@ -14,15 +14,33 @@ pub struct ActiveTheme {
 }
 
 impl ActiveTheme {
-    pub fn load(theme: Theme, settings: &Settings) -> ActiveTheme {
-        let img = |p: &Option<String>| p.as_deref().and_then(Sprite::load);
+    /// Thème sans ses images : `load_images` les charge ensuite.
+    pub fn new(theme: Theme, settings: &Settings) -> ActiveTheme {
         ActiveTheme {
             effects: settings.effective(&theme.effects),
-            bg_top: img(&theme.background_top),
-            bg_bottom: img(&theme.background_bottom),
-            logo: img(&theme.logo),
+            bg_top: None,
+            bg_bottom: None,
+            logo: None,
             theme,
         }
+    }
+
+    /// Charge les images manquantes. `false` si l'une d'elles n'a pas pu
+    /// l'être (fichier illisible ou plus assez de mémoire pour la texture).
+    pub fn load_images(&mut self) -> bool {
+        let t = &self.theme;
+        let mut ok = true;
+        for (path, slot) in [
+            (&t.background_top, &mut self.bg_top),
+            (&t.background_bottom, &mut self.bg_bottom),
+            (&t.logo, &mut self.logo),
+        ] {
+            if let (Some(p), None) = (path, &slot) {
+                *slot = Sprite::load(p);
+                ok &= slot.is_some();
+            }
+        }
+        ok
     }
 
     /// Libère les textures une fois le GPU synchronisé.

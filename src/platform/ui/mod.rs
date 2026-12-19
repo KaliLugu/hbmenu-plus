@@ -95,6 +95,8 @@ pub struct App {
     pub settings_view: settings::SettingsView,
     pub themes: Vec<Theme>,
     pub theme: ActiveTheme,
+    /// Essais restants pour charger les images du thème actif.
+    pub theme_image_tries: u8,
     pub themes_view: themes::ThemesView,
     pub store: Store,
     /// Message de la mise à jour automatique, sur l'écran du haut.
@@ -114,7 +116,7 @@ impl App {
         let version = format!("{} \u{E01D} {}", shared.loader.name, env!("HBMENU_VERSION"));
         let user_settings = Settings::load(SETTINGS_PATH);
         let (themes, theme_idx) = settings::load_themes(shared.lang, &user_settings);
-        let theme = ActiveTheme::load(themes[0].clone(), &user_settings);
+        let theme = ActiveTheme::new(themes[0].clone(), &user_settings);
         let mut app = App {
             ui: Ui::new(),
             input: Input::default(),
@@ -134,6 +136,7 @@ impl App {
             settings_view: settings::SettingsView::default(),
             themes,
             theme,
+            theme_image_tries: 0,
             themes_view: themes::ThemesView::default(),
             store: Store::default(),
             update_notice: None,
@@ -189,6 +192,7 @@ impl App {
     pub fn draw_frame(&mut self) {
         let iod = unsafe { ctru_sys::osGet3DSliderState() } / 3.0;
         self.gfx.begin_frame();
+        self.load_theme_images();
 
         self.gfx.draw_on(0);
         self.draw_top(-iod);
