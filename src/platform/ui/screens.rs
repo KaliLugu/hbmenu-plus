@@ -96,7 +96,7 @@ impl App {
         let filetotal = st.filetotal.load(SeqCst);
         let transferring = st.connected.load(SeqCst) && filelen > 0;
         let text = other.unwrap_or_else(|| {
-            if net::host_ip() == 0 {
+            if st.host_ip.load(SeqCst) == 0 {
                 self.str(StrId::NetworkOffline).to_string()
             } else {
                 cfmt::format(
@@ -142,7 +142,7 @@ impl App {
         let shared = self.shared.clone();
         let st = &shared.netloader;
         let other = (!st.connected.load(SeqCst)).then(|| {
-            let ip = net::host_ip();
+            let ip = st.host_ip.load(SeqCst);
             cfmt::format(
                 lang::get(self.lang, StrId::NetLoaderActive),
                 &[
