@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.3](https://github.com/KaliLugu/hbmenu-plus/compare/v1.2.2...v1.2.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **netloader:** don't freeze on a silent 3dslink peer ([4c4516d](https://github.com/KaliLugu/hbmenu-plus/commit/4c4516d832ca4951354146ac490ff089b8e1b6d1))
+
 ## [1.2.2](https://github.com/KaliLugu/hbmenu-plus/compare/v1.2.1...v1.2.2) (2026-12-19)
 
 
