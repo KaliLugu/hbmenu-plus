@@ -1,9 +1,9 @@
 //! Netloader (réception via 3dslink) et netsender (envoi vers une autre 3DS),
 //! port de `network.c`, `ui/netloader.c` et `ui/netsender.c`.
 
-use std::io::{BufWriter, Read, Write};
+use std::io::{self, BufWriter, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener, TcpStream, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -20,11 +20,16 @@ use crate::logic::netproto::{self, NetError, NetResult, PING, PONG, PORT};
 use crate::logic::path;
 
 const FRAME: Duration = Duration::from_micros(16_667);
+/// Abandon si le pair n'envoie ni ne reçoit plus rien pendant ce délai.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// État partagé entre le worker et l'interface.
 #[derive(Default)]
 pub struct NetState {
     pub want_exit: AtomicBool,
+    /// IP locale (ordre réseau, 0 si hors ligne), relevée par le worker :
+    /// l'interface ne doit pas appeler `soc:U` elle-même (voir [`NbStream`]).
+    pub host_ip: AtomicU32,
     /// Connexion de données établie (barre de progression).
     pub connected: AtomicBool,
     pub filelen: AtomicUsize,
@@ -39,6 +44,7 @@ pub struct NetState {
 impl NetState {
     fn reset(&self) {
         self.want_exit.store(false, SeqCst);
+        self.host_ip.store(0, SeqCst);
         self.connected.store(false, SeqCst);
         self.filelen.store(0, SeqCst);
         self.filetotal.store(0, SeqCst);
@@ -48,6 +54,10 @@ impl NetState {
 
     fn exiting(&self) -> bool {
         self.want_exit.load(SeqCst)
+    }
+
+    fn refresh_host_ip(&self) {
+        self.host_ip.store(host_ip(), SeqCst);
     }
 
     /// Demande l'arrêt (bouton B ou fermeture du menu).
@@ -66,6 +76,58 @@ fn would_block(e: &std::io::Error) -> bool {
 
 fn net_down(e: &std::io::Error) -> bool {
     matches!(e.raw_os_error(), Some(c) if c == libc::ENETDOWN || c == -libc::ENETDOWN)
+}
+
+/// Connexion TCP utilisée en non bloquant.
+///
+/// Tous les threads partagent la même session `soc:U`, qui traite une requête
+/// à la fois : un `recv` bloquant gèle tout autre appel socket (interface,
+/// curl) jusqu'à l'arrivée de données. De plus `SO_RCVTIMEO` n'est pas géré
+/// par la 3DS, donc un pair muet bloquait le worker pour toujours. On attend
+/// donc nous-mêmes, avec délai d'inactivité et annulation.
+struct NbStream<'a> {
+    s: TcpStream,
+    sh: &'a NetState,
+}
+
+impl<'a> NbStream<'a> {
+    fn new(s: TcpStream, sh: &'a NetState) -> io::Result<Self> {
+        s.set_nonblocking(true)?;
+        Ok(Self { s, sh })
+    }
+
+    fn retry<T>(&mut self, mut f: impl FnMut(&mut TcpStream) -> io::Result<T>) -> io::Result<T> {
+        let deadline = Instant::now() + IDLE_TIMEOUT;
+        loop {
+            match f(&mut self.s) {
+                Err(e) if would_block(&e) || e.kind() == io::ErrorKind::Interrupted => {}
+                r => return r,
+            }
+            // Pas `Interrupted` : `read_exact`/`write_all` le réessaieraient
+            if self.sh.exiting() {
+                return Err(io::Error::other("cancelled"));
+            }
+            if Instant::now() >= deadline {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
+impl Read for NbStream<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.retry(|s| s.read(&mut *buf))
+    }
+}
+
+impl Write for NbStream<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.retry(|s| s.write(buf))
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.s.flush()
+    }
 }
 
 /// Erreur réseau : quitte l'état réseau puis affiche l'erreur (port de `networkError`).
@@ -99,6 +161,7 @@ pub fn netloader_task(ctx: &Ctx) {
         });
         return;
     };
+    sh.refresh_host_ip();
     ctx.post(|app| app.ui.enter_state(UiState::NetLoader));
 
     let result = receive(sh);
@@ -124,6 +187,7 @@ fn receive(sh: &NetState) -> NetResult<Option<MenuEntry>> {
         match UdpSocket::bind(any) {
             Ok(s) => break s,
             Err(e) if net_down(&e) => {
+                sh.refresh_host_ip();
                 std::thread::sleep(FRAME);
                 if sh.exiting() {
                     return Ok(None);
@@ -140,10 +204,11 @@ fn receive(sh: &NetState) -> NetResult<Option<MenuEntry>> {
         .set_nonblocking(true)
         .map_err(|e| NetError::io("listen fcntl", &e))?;
 
-    let (mut stream, remote) = loop {
+    let (stream, remote) = loop {
         if sh.exiting() {
             return Ok(None);
         }
+        sh.refresh_host_ip();
         let mut buf = [0u8; 256];
         if let Ok((n, SocketAddr::V4(mut from))) = udp.recv_from(&mut buf) {
             if buf[..n].starts_with(PING) {
@@ -161,8 +226,7 @@ fn receive(sh: &NetState) -> NetResult<Option<MenuEntry>> {
     drop(listener);
     drop(udp);
     sh.connected.store(true, SeqCst);
-    let _ = stream.set_nonblocking(false);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    let mut stream = NbStream::new(stream, sh).map_err(|e| NetError::io("data fcntl", &e))?;
 
     let namelen = netproto::read_u32(&mut stream, "namelen")? as usize;
     if namelen == 0 || namelen > 255 {
@@ -227,6 +291,7 @@ pub fn netsender_task(ctx: &Ctx, me: MenuEntry) {
         });
         return;
     };
+    sh.refresh_host_ip();
     ctx.post(|app| app.ui.enter_state(UiState::NetSender));
 
     let result = send(sh, &me);
@@ -302,8 +367,9 @@ fn send(sh: &NetState, me: &MenuEntry) -> NetResult<()> {
     let len = file.metadata().map(|m| m.len() as usize).unwrap_or(0);
     sh.filelen.store(len, SeqCst);
 
-    let mut s = TcpStream::connect(SocketAddrV4::new(addr, PORT))
+    let s = TcpStream::connect(SocketAddrV4::new(addr, PORT))
         .map_err(|e| NetError::io("connect", &e))?;
+    let mut s = NbStream::new(s, sh).map_err(|e| NetError::io("connect fcntl", &e))?;
     sh.connected.store(true, SeqCst);
     netproto::write_u32(&mut s, name.len() as u32, "filenameLen")?;
     s.write_all(name.as_bytes())
