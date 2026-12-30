@@ -1,5 +1,8 @@
 # hbc-rs
 
+[![Downloads](https://img.shields.io/github/downloads/KaliLugu/hbmenu-plus/total?label=downloads)](https://github.com/KaliLugu/hbmenu-plus/releases)
+[![Latest release](https://img.shields.io/github/v/release/KaliLugu/hbmenu-plus)](https://github.com/KaliLugu/hbmenu-plus/releases/latest)
+
 A Rust rewrite of the 3DS Homebrew Launcher, ported from
 [3ds-hbmenu](https://github.com/devkitPro/3ds-hbmenu) (folder `../3ds-hbmenu`).
 Same behavior, same graphics, same translations.
