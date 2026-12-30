@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.4](https://github.com/KaliLugu/hbmenu-plus/compare/v1.2.3...v1.2.4) (2026-12-30)
+
+
+### Dependencies
+
+* bump libc from 0.2.191 to 0.2.192 ([#35](https://github.com/KaliLugu/hbmenu-plus/issues/35)) ([f9471a6](https://github.com/KaliLugu/hbmenu-plus/commit/f9471a6637ea824b0a00cac75f7bc601b673287c))
+* bump nightly to 2026-12-23 ([3adfc2b](https://github.com/KaliLugu/hbmenu-plus/commit/3adfc2bf22b89cba9ce7a4520ab6d78602adf35e))
+* bump quick-xml from 0.42.0 to 0.43.0 ([#34](https://github.com/KaliLugu/hbmenu-plus/issues/34)) ([991ee49](https://github.com/KaliLugu/hbmenu-plus/commit/991ee49c436dd0ac109d6999edbf55be8526dcb0))
+* cargo update ([09f96e0](https://github.com/KaliLugu/hbmenu-plus/commit/09f96e0e3192c13a832b0eccd3fad33c3531b1ba))
+
 ## [1.2.3](https://github.com/KaliLugu/hbmenu-plus/compare/v1.2.2...v1.2.3) (2026-12-21)
 
 
